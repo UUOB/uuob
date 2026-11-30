@@ -179,12 +179,12 @@ Each app updates itself; UUOB is not involved. An app says where its updates
 are published in its own `tauri.conf.json` (`plugins.updater`: an address and
 the public key they are signed with), so another author publishes and signs
 their own. Tasks, Calendar and Photos share `crates/uuob-update` and the button in
-`ui/Update.svelte`: on computers it is Tauri's updater, on Android the same
-feed and signatures with the system installer.
+`ui/Update.svelte`: on computers it is Tauri's updater. On Android no app
+updates itself: F-Droid (or the download page) brings new versions.
 
 UUOB updates itself the same way, from the same feed format and key
 (`crates/uuob-app/src/update.rs`): on a Mac the signed `.app.tar.gz` replaces
-`UUOB.app`, on Android the signed APK goes to the system installer. Its
+`UUOB.app`; on Android it comes through F-Droid like the apps. Its
 version is in `crates/uuob-app/Cargo.toml`; the Mac and Android builds read it
 from there.
 
