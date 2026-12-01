@@ -15,6 +15,7 @@ async fn node(dir: &TempDir, name: &str, net: &MemoryLookup) -> Node {
         data_dir: dir.path().to_path_buf(),
         device_name: name.into(),
         platform: "linux".into(),
+        version: "0.5.0".into(),
         net: NetMode::Local(net.clone()),
     })
     .await
@@ -205,6 +206,7 @@ async fn internet_pairing_and_sync() {
             data_dir: dir.path().to_path_buf(),
             device_name: name.into(),
             platform: "linux".into(),
+            version: "0.5.0".into(),
             net: NetMode::Internet,
         })
     };

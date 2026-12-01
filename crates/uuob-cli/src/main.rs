@@ -8,12 +8,19 @@
 //! All commands end up in the same one entry point as the app's own screens
 //! (`Node::call`), so nothing is implemented twice.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow, bail};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use uuob_core::{Config, NetMode, Node};
+
+/// The UUOB release this program is (see build.rs).
+const VERSION: &str = env!("UUOB_VERSION");
+
+#[cfg(target_os = "linux")]
+#[path = "../../uuob-app/src/update.rs"]
+mod update;
 
 const HELP: &str = "\
 uuob: your own backend, from the terminal
@@ -25,7 +32,10 @@ Start UUOB on this computer (no window):
 
 Control the UUOB running on this computer:
   uuob status                 this device and its network
-  uuob devices                the devices of your network
+  uuob devices                the devices of your network, with their UUOB versions
+  uuob update [device|all]    update UUOB on this device, or ask another device
+                              (or every device on an older version) to update
+  uuob version                which UUOB this program is
   uuob invite                 show a code to add another device
   uuob join <code>            join the network of the device that showed the code
   uuob name <name>            rename this device
@@ -60,9 +70,48 @@ async fn main() {
         report(panic)
     }));
     let args: Vec<String> = std::env::args().skip(1).collect();
+    run_newer(&args);
     if let Err(e) = command(&args).await {
         eprintln!("uuob: {e:#}");
         std::process::exit(1);
+    }
+}
+
+/// Where `uuob run` keeps a newer program it downloaded itself: in its data
+/// folder, which it may write without root (unlike /usr/local/bin).
+fn updates_dir(data_dir: &Path) -> PathBuf {
+    data_dir.join("bin")
+}
+
+/// Runs the program in the updates folder instead of this one while it is a
+/// newer version: an update installed there takes over without root, and
+/// installing a newer version the usual way (install.sh) makes this one win
+/// again.
+fn run_newer(args: &[String]) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        // Once only: the newer program doesn't look again.
+        if std::env::var_os("UUOB_UPDATED").is_some() {
+            return;
+        }
+        let data_dir = match args.first().map(String::as_str) {
+            Some("run") => args.iter().position(|a| a == "--data").and_then(|i| args.get(i + 1)).map(PathBuf::from),
+            _ => None,
+        }
+        .unwrap_or_else(default_data_dir);
+        let dir = updates_dir(&data_dir);
+        let Ok(version) = std::fs::read_to_string(dir.join("version")) else { return };
+        if !uuob_core::older(VERSION, version.trim()) || !dir.join("uuob").is_file() {
+            return;
+        }
+        let installed = std::env::current_exe().unwrap_or_default();
+        let e = std::process::Command::new(dir.join("uuob"))
+            .args(args)
+            .env("UUOB_UPDATED", version.trim())
+            .env("UUOB_INSTALLED", installed)
+            .exec();
+        eprintln!("uuob: the update in {} doesn't start ({e}); running {VERSION}", dir.display());
     }
 }
 
@@ -136,10 +185,12 @@ async fn command(args: &[String]) -> Result<()> {
     let first = || rest.first().map(String::as_str).ok_or_else(|| anyhow!("something is missing; see `uuob help`"));
     match args.first().map(String::as_str) {
         None | Some("help" | "-h" | "--help") => print!("{HELP}"),
+        Some("version" | "--version" | "-V") => println!("uuob {VERSION}"),
         Some("run") => run(rest).await?,
         Some("status") => status().await?,
         Some("autostart") => autostart(rest.first().map(String::as_str)).await?,
         Some("devices") => devices().await?,
+        Some("update") => update_command(rest.first().map(|_| text())).await?,
         Some("invite") => {
             let invite = call("create_invite", json!({})).await?;
             println!("{}", invite["code"].as_str().unwrap_or_default());
@@ -327,7 +378,12 @@ async fn autostart(want: Option<&str>) -> Result<()> {
                 bail!("run `uuob autostart on` as yourself, without sudo: it asks for your password when it needs it");
             }
             let user = output("id", &["-un"]).ok_or_else(|| anyhow!("could not tell who you are"))?;
-            let program = std::env::current_exe().context("could not find the uuob program")?;
+            // The installed program (as `uuob` handed over to a newer copy in the data
+            // folder, that copy runs this): it runs whichever is newer.
+            let program = match std::env::var_os("UUOB_INSTALLED") {
+                Some(p) if !p.is_empty() => PathBuf::from(p),
+                _ => std::env::current_exe().context("could not find the uuob program")?,
+            };
             let mut service = format!(
                 "[Unit]\nDescription=UUOB\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\nUser={user}\nExecStart={} run\nRestart=on-failure\n",
                 program.display()
@@ -380,15 +436,62 @@ async fn autostart(want: Option<&str>) -> Result<()> {
 
 async fn devices() -> Result<()> {
     for d in call("devices", json!({})).await?.as_array().into_iter().flatten() {
+        let update = match (d["update"]["to"].as_str(), d["update"]["outcome"].as_str()) {
+            (Some(to), None) => format!("  asked to update to {to}"),
+            (Some(to), Some("installing")) => format!("  updating to {to}"),
+            (Some(to), Some("notified")) => format!("  waiting for the update to {to} to be installed on it"),
+            (Some(to), Some(why)) => format!("  couldn't update to {to}: {why}"),
+            _ => String::new(),
+        };
         println!(
-            "{} {:<24} {:<8} {:<8} {:<15} {}",
+            "{} {:<24} {:<8} {:<8} {:<9} {:<15} {}{update}",
             if d["is_self"] == true { "*" } else { " " },
             d["name"].as_str().unwrap_or("?"),
             if d["online"] == true { "online" } else { "offline" },
             d["platform"].as_str().unwrap_or("?"),
+            d["version"].as_str().unwrap_or("?"),
             if d["keeper"] == true { "storage device" } else { "" },
             &d["id"].as_str().unwrap_or("")[..10.min(d["id"].as_str().map_or(0, str::len))],
         );
+    }
+    Ok(())
+}
+
+/// `uuob update`: this device (through the UUOB running here), another device,
+/// or `all` devices on an older version, to the newest version known: the
+/// newest any device runs, or a newer one published for this computer.
+async fn update_command(name: Option<String>) -> Result<()> {
+    let devices = call("devices", json!({})).await?;
+    let all = devices.as_array().cloned().unwrap_or_default();
+    let mut newest = all.iter().filter_map(|d| d["version"].as_str()).fold(VERSION.to_string(), |a, v| {
+        if uuob_core::older(&a, v) { v.to_string() } else { a }
+    });
+    #[cfg(target_os = "linux")]
+    match tokio::task::spawn_blocking(update::check).await? {
+        Ok(Some(v)) if uuob_core::older(&newest, &v) => newest = v,
+        Ok(_) => {}
+        Err(e) => eprintln!("uuob: couldn't check for a newer version ({e})"),
+    }
+    let ids: Vec<Value> = match name.as_deref() {
+        Some("all") => vec![],
+        other => vec![device(other).await?["id"].clone()],
+    };
+    let asked = call("request_update", json!({ "devices": ids, "to": newest })).await?;
+    let names: Vec<&str> = asked
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|id| all.iter().find(|d| d["id"] == *id)?["name"].as_str())
+        .collect();
+    if names.is_empty() {
+        let who = match name.as_deref() {
+            None => "This device",
+            Some("all") => "Every device",
+            Some(n) => n,
+        };
+        println!("{who} already runs UUOB {newest}.");
+    } else {
+        println!("Asked {} to update to {newest}. A device that is off updates when it next starts; `uuob devices` shows how it goes.", names.join(", "));
     }
     Ok(())
 }
@@ -427,6 +530,7 @@ async fn run(args: &[String]) -> Result<()> {
         data_dir: data_dir.clone(),
         device_name,
         platform: std::env::consts::OS.into(),
+        version: VERSION.into(),
         net: NetMode::Internet,
     })
     .await?;
@@ -435,12 +539,75 @@ async fn run(args: &[String]) -> Result<()> {
     println!("Data: {}. Link it with `uuob join <code>` or `uuob invite`; see `uuob help`.", data_dir.display());
 
     let server = uuob_api::serve(node.clone(), ([127, 0, 0, 1], port()).into());
-    tokio::select! {
-        r = server => r.with_context(|| format!("the local port {} is in use (is UUOB already running?)", port()))?,
-        _ = stop() => {}
-    }
+    let restart = tokio::select! {
+        r = server => {
+            r.with_context(|| format!("the local port {} is in use (is UUOB already running?)", port()))?;
+            None
+        }
+        _ = stop() => None,
+        program = updates(node.clone(), updates_dir(&data_dir)) => Some(program),
+    };
     node.shutdown().await;
+    // Updated: the new program takes over this process (a service manager
+    // sees the same UUOB carry on), with the same arguments.
+    #[cfg(unix)]
+    if let Some(program) = restart {
+        use std::os::unix::process::CommandExt;
+        let args: Vec<String> = std::env::args().skip(1).collect();
+        let installed = std::env::var_os("UUOB_INSTALLED").unwrap_or_else(|| std::env::current_exe().unwrap_or_default().into());
+        let e = std::process::Command::new(&program).args(&args).env_remove("UUOB_UPDATED").env("UUOB_INSTALLED", installed).exec();
+        bail!("the update was installed but doesn't start ({e})");
+    }
+    #[cfg(not(unix))]
+    let _ = restart;
     Ok(())
+}
+
+/// Updates that other devices ask of this one: installs the newer version
+/// into `dir` and returns the program to restart with. Each request is
+/// handled once (the node announces it once); how it went goes back into the
+/// network for the device that asked.
+async fn updates(node: Node, dir: PathBuf) -> PathBuf {
+    let mut events = node.subscribe();
+    node.announce_update();
+    loop {
+        match events.recv().await {
+            Ok(uuob_core::Event::UpdateRequested { to }) => {
+                tracing::info!(%to, "updating UUOB, as another device asked");
+                match install(&dir).await {
+                    Ok(program) => {
+                        let _ = node.update_outcome("installing");
+                        tracing::info!("update installed; restarting");
+                        return program;
+                    }
+                    Err(why) => {
+                        tracing::warn!("couldn't update: {why}");
+                        let _ = node.update_outcome(&why);
+                    }
+                }
+            }
+            Ok(_) | Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
+            Err(tokio::sync::broadcast::error::RecvError::Closed) => std::future::pending().await,
+        }
+    }
+}
+
+/// Downloads and installs the newest published version into `dir`.
+async fn install(dir: &Path) -> std::result::Result<PathBuf, String> {
+    #[cfg(target_os = "linux")]
+    {
+        let params = json!({ "dir": dir });
+        let done = tokio::task::spawn_blocking(move || update::install(&params)).await.map_err(|e| e.to_string())??;
+        match done["restart"].as_str() {
+            Some(program) => Ok(program.into()),
+            None => Err("No newer version is published for it yet.".into()),
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = dir;
+        Err("This device updates UUOB with its own window.".into())
+    }
 }
 
 /// Ctrl-C, or the stop signal a service manager or Docker sends.

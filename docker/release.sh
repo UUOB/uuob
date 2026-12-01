@@ -87,7 +87,12 @@ gh run watch "$run" --exit-status >/dev/null
 gh run download "$run" -n mac -D dist/mac
 mv dist/mac/"$name".app.tar.gz "dist/$name-$version-mac.app.tar.gz"
 mv dist/mac/"$name"_*.dmg "dist/$name-$version-mac.dmg"
-"$HERE/android.sh" sh -c "npx tauri signer sign -f /root/.android/uuob-update.key -p '' 'dist/$name-$version-mac.app.tar.gz' >/dev/null && chown -R 1000:1000 dist"
+# Signed with the update key: the Mac app's archive, and the uuob program,
+# which updates itself on Linux when another device asks (crates/uuob-cli).
+for f in "dist/$name-$version-mac.app.tar.gz" ${extra[@]+"${extra[@]}"}; do
+  "$HERE/android.sh" sh -c "npx tauri signer sign -f /root/.android/uuob-update.key -p '' '$f' >/dev/null"
+done
+"$HERE/android.sh" chown -R 1000:1000 dist
 
 echo "== Publishing to $REPO"
 rm -rf dist/releases && gh repo clone "$REPO" dist/releases -- -q

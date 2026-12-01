@@ -14,8 +14,9 @@ async fn main() {
     let args: Vec<String> = std::env::args().collect();
     let node = Node::open(Config {
         data_dir: args[1].clone().into(),
-        device_name: "Headless peer".into(),
+        device_name: std::env::var("PEER_NAME").unwrap_or_else(|_| "Headless peer".into()),
         platform: "linux".into(),
+        version: "0.5.0".into(),
         net: NetMode::Internet,
     })
     .await

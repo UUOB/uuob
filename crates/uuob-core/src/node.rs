@@ -41,6 +41,9 @@ pub struct Config {
     pub data_dir: PathBuf,
     pub device_name: String,
     pub platform: String,
+    /// The UUOB version this program is, as releases number it ("0.5.3"):
+    /// shown to the other devices, and compared when one asks for an update.
+    pub version: String,
     pub net: NetMode,
 }
 
@@ -76,6 +79,10 @@ pub enum Event {
     RemovedFromNetwork,
     /// The list of questions waiting for the user changed (see [`Node::asks`]).
     AsksChanged,
+    /// Another device asked this one to update UUOB to `to` or newer. Sent
+    /// once per request; the program updates itself if it can and reports
+    /// how it went with `update_outcome`.
+    UpdateRequested { to: String },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -96,6 +103,12 @@ pub struct Device {
     pub keeper: bool,
     /// How many bytes of files it caches for containers it keeps only the list of.
     pub cache_bytes: u64,
+    /// The UUOB version it runs (none until it runs a version that says).
+    pub version: Option<String>,
+    /// An update asked of it that it hasn't finished: the version wanted and
+    /// how it went so far.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub update: Option<crate::net::UpdateRequest>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -249,6 +262,9 @@ pub(crate) struct Inner {
     pub(crate) me: EndpointId,
     pub(crate) device_name: Mutex<String>,
     pub(crate) platform: String,
+    pub(crate) version: String,
+    /// The update request last announced (`UpdateRequested`), so each is announced once.
+    update_seen: Mutex<Option<(String, i64)>>,
     pub(crate) net_mode: NetMode,
     pub(crate) store: Mutex<Store>,
     pub(crate) docs: Mutex<Docs>,
@@ -315,6 +331,8 @@ impl Node {
             me,
             device_name: Mutex::new(cfg.device_name.clone()),
             platform: cfg.platform.clone(),
+            version: cfg.version.clone(),
+            update_seen: Mutex::new(None),
             net_mode: cfg.net.clone(),
             store: Mutex::new(store),
             docs: Mutex::new(Docs::default()),
@@ -343,6 +361,7 @@ impl Node {
 
         node.ensure_network()?;
         node.forget_old_asks()?;
+        node.record_version();
 
         let router = Router::builder(endpoint)
             .accept(SYNC_ALPN, crate::sync::SyncHandler(Arc::downgrade(&node.0)))
@@ -488,6 +507,7 @@ impl Node {
             if let Err(e) = self.reconcile() {
                 warn!("reconcile failed: {e}");
             }
+            self.check_software();
             self.0.wake.notify_one();
             self.0.release.notify_one();
             self.emit(Event::NetworkChanged);
@@ -662,9 +682,89 @@ impl Node {
         self.0.store.lock().unwrap().save_doc(NET_DOC, &bytes, &meta)?;
         self.0.docs.lock().unwrap().insert(NET_DOC, d, bytes.len() as u64);
         self.reconcile()?;
+        self.check_software();
         self.0.wake.notify_one();
         self.emit(Event::NetworkChanged);
         Ok(())
+    }
+
+    /// Keeps this device's version in the network document (it may be missing:
+    /// a new network, or written by no one yet), and announces an update asked
+    /// of this device, once per request. Runs on every change of the network
+    /// document, so it only writes when something differs.
+    pub(crate) fn check_software(&self) {
+        self.record_version();
+        self.announce_update();
+    }
+
+    fn record_version(&self) {
+        let me = self.0.me.to_string();
+        let (member, mine) = self.read_net(|d| (net::is_active_member(d, &me), net::software(d).remove(&me)));
+        if member && mine.as_ref().map(|s| s.version.as_str()) != Some(self.0.version.as_str()) {
+            let s = net::Software { version: self.0.version.clone() };
+            if let Err(e) = self.write_net(|d| net::set_software(d, &me, &s)) {
+                warn!("couldn't record this device's version: {e}");
+            }
+        }
+    }
+
+    /// Sends `UpdateRequested` if another device asked this one to update and
+    /// it hasn't been announced yet. The program calls it once it listens to
+    /// events (a request may have come while it was off); later requests are
+    /// announced as they arrive.
+    pub fn announce_update(&self) {
+        let me = self.0.me.to_string();
+        let asked = self.read_net(|d| net::updates(d).remove(&me));
+        // Only a request no one has answered yet: one that failed (or is being
+        // installed) waits until someone asks again.
+        let Some(u) = asked.filter(|u| u.outcome.is_none() && net::older(&self.0.version, &u.to)) else { return };
+        let key = (u.to.clone(), u.at);
+        let mut seen = self.0.update_seen.lock().unwrap();
+        if seen.as_ref() != Some(&key) {
+            *seen = Some(key);
+            info!(to = %u.to, "another device asked this one to update UUOB");
+            self.emit(Event::UpdateRequested { to: u.to });
+        }
+    }
+
+    /// Asks `devices` (all of them that run an older version, if empty) to
+    /// update UUOB to `to`. Returns the devices asked: those on an older
+    /// version that say which (devices from before this don't listen).
+    pub fn request_update(&self, devices: &[String], to: &str) -> Result<Vec<String>> {
+        if !to.trim_start_matches('v').split('.').take(3).all(|n| n.parse::<u64>().is_ok()) {
+            return Err(Error::Invalid(format!("{to} isn't a version")));
+        }
+        let me = self.0.me.to_string();
+        self.write_net(|d| {
+            let members = net::members(d);
+            let software = net::software(d);
+            // A device from before versions were shared says none, and wouldn't hear the request.
+            let behind = |id: &String| software.get(id).is_some_and(|s| net::older(&s.version, to));
+            let asked: Vec<String> = if devices.is_empty() {
+                members.iter().filter(|(id, m)| !m.removed && **id != me && behind(id)).map(|(id, _)| id.clone()).collect()
+            } else {
+                for id in devices {
+                    if !members.get(id).is_some_and(|m| !m.removed) {
+                        return Err(Error::NotFound(format!("device {id}")));
+                    }
+                }
+                devices.iter().filter(|id| behind(id)).cloned().collect()
+            };
+            for id in &asked {
+                net::set_update(d, id, &net::UpdateRequest { to: to.to_string(), at: now_ms(), outcome: None })?;
+            }
+            Ok(asked)
+        })
+    }
+
+    /// How the update asked of this device went: "installing", or why it couldn't.
+    pub fn update_outcome(&self, outcome: &str) -> Result<()> {
+        let me = self.0.me.to_string();
+        self.write_net(|d| {
+            let Some(mut u) = net::updates(d).remove(&me) else { return Ok(()) };
+            u.outcome = Some(outcome.chars().take(300).collect());
+            net::set_update(d, &me, &u)
+        })
     }
 
     // ------------------------------------------------------------------
@@ -685,8 +785,13 @@ impl Node {
         }
     }
 
+    /// The UUOB version this program is (see [`Config::version`]).
+    pub fn version(&self) -> &str {
+        &self.0.version
+    }
+
     pub fn devices(&self) -> Vec<Device> {
-        let members = self.read_net(net::members);
+        let (members, mut software, mut updates) = self.read_net(|d| (net::members(d), net::software(d), net::updates(d)));
         let peers = self.0.peers.lock().unwrap();
         let me = self.0.me.to_string();
         let mut out: Vec<Device> = members
@@ -697,7 +802,10 @@ impl Node {
                 let online =
                     is_self || id.parse::<EndpointId>().map(|eid| peers.contains_key(&eid)).unwrap_or(false);
                 let cache_bytes = m.cache.unwrap_or(crate::keep::DEFAULT_CACHE);
-                Device { id, name: m.name, platform: m.platform, added_at: m.added_at, is_self, online, keeper: m.keeper, cache_bytes }
+                let version = software.remove(&id).map(|s| s.version);
+                // A request is open until the device runs the version asked for.
+                let update = updates.remove(&id).filter(|u| version.as_deref().is_none_or(|v| net::older(v, &u.to)));
+                Device { id, name: m.name, platform: m.platform, added_at: m.added_at, is_self, online, keeper: m.keeper, cache_bytes, version, update }
             })
             .collect();
         out.sort_by_key(|d| (!d.is_self, d.added_at));

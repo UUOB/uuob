@@ -61,10 +61,13 @@ async fn open(data_dir: PathBuf) -> uuob_core::Result<Node> {
         data_dir,
         device_name: uuob_core::device_name(),
         platform: std::env::consts::OS.into(),
+        version: VERSION.into(),
         net: NetMode::Internet,
     })
     .await?;
     *EVENTS.lock().await = Some(node.subscribe());
+    // An update another device asked for while UUOB was off: the screen hears of it now.
+    node.announce_update();
     watch_upcoming(node.clone());
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     {
@@ -73,13 +76,23 @@ async fn open(data_dir: PathBuf) -> uuob_core::Result<Node> {
     }
     let n = node.clone();
     tokio::spawn(async move {
-        let addr = ([127, 0, 0, 1], uuob_api::port()).into();
+        let addr = ([127, 0, 0, 1], port()).into();
         if let Err(e) = uuob_api::serve(n, addr).await {
             eprintln!("local server not started: {e}");
-            *SERVER_ERROR.lock().unwrap() = Some(format!("Apps can’t connect: port {} is in use ({e}).", uuob_api::port()));
+            *SERVER_ERROR.lock().unwrap() = Some(format!("Apps can’t connect: port {} is in use ({e}).", port()));
         }
     });
     Ok(node)
+}
+
+/// The local server's port: $UUOB_PORT on a computer when set (as for `uuob run`,
+/// e.g. a second copy for testing), else the one apps look for.
+fn port() -> u16 {
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    if let Some(p) = std::env::var("UUOB_PORT").ok().and_then(|p| p.parse().ok()) {
+        return p;
+    }
+    uuob_api::port()
 }
 
 /// Runs `method` as the UUOB app. An error comes with its code
@@ -123,7 +136,7 @@ fn local(method: &str, params: &Json) -> Option<Result<Json, String>> {
         "server_error" => Ok(json!(*SERVER_ERROR.lock().unwrap())),
         // The local MCP server's URL, or null on phones (AI clients run on computers).
         "mcp_url" => Ok(json!(
-            cfg!(not(any(target_os = "android", target_os = "ios"))).then(|| format!("http://127.0.0.1:{}/mcp", uuob_api::port()))
+            cfg!(not(any(target_os = "android", target_os = "ios"))).then(|| format!("http://127.0.0.1:{}/mcp", port()))
         )),
         #[cfg(not(any(target_os = "android", target_os = "ios")))]
         "autostart" => Ok(json!(autostart::on())),

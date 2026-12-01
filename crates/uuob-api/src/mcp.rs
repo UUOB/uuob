@@ -83,7 +83,7 @@ pub(crate) async fn handle(State(node): State<Node>, headers: HeaderMap, body: S
         "initialize" => json!({
             "protocolVersion": PROTOCOL_VERSION,
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "uuob", "version": env!("CARGO_PKG_VERSION")},
+            "serverInfo": {"name": "uuob", "version": node.version()},
             "instructions": "Personal data from the user's own UUOB network (calendar, tasks, ...). Call list_containers first."
         }),
         "ping" => json!({}),

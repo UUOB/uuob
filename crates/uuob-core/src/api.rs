@@ -171,6 +171,20 @@ impl Node {
             // ---- shell only ----
             "status" => ok(self.status()),
             "devices" => ok(self.devices()),
+            // Ask other devices to update UUOB: `devices` (or every device on an
+            // older version) to `to`, the newest version the asker knows of.
+            "request_update" => {
+                #[derive(Deserialize)]
+                struct P { #[serde(default)] devices: Vec<String>, to: String }
+                let P { devices, to } = params(p)?;
+                ok(self.request_update(&devices, &to)?)
+            }
+            "update_outcome" => {
+                #[derive(Deserialize)]
+                struct P { outcome: String }
+                let P { outcome } = params(p)?;
+                ok(self.update_outcome(&outcome)?)
+            }
             "set_device_name" => {
                 #[derive(Deserialize)]
                 struct P { name: String }

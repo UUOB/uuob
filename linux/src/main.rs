@@ -319,6 +319,13 @@ impl relm4::Component for App {
                     "container_changed" => return,
                     "device_joined" => w.toasts.add_toast(adw::Toast::new(&format!("{} joined your network", e["name"].as_str().unwrap_or("A device")))),
                     "removed_from_network" => w.toasts.add_toast(adw::Toast::new("This device was removed from the network")),
+                    // This window doesn't update itself: the device that asked is told how this one updates.
+                    "update_requested" => {
+                        relm4::spawn(async {
+                            let outcome = serde_json::json!({ "outcome": "This computer updates UUOB with its install line." });
+                            let _ = uuob_app::ffi::call("update_outcome".into(), outcome.to_string()).await;
+                        });
+                    }
                     _ => {}
                 }
                 sender.input(Msg::Reload);

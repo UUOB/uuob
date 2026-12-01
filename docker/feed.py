@@ -36,11 +36,21 @@ def feed(app, name, version, dist):
         return {"url": f"{base}-{suffix}", "signature": (dist / f"{name}-{version}-{suffix}.sig").read_text().strip()}
 
     mac = file("mac.app.tar.gz")  # Apple silicon only: Intel Macs are no longer offered updates
+    platforms = {"android-aarch64": file("arm64.apk"), "darwin-aarch64": mac}
+    if app == "uuob":
+        # The uuob program for Linux (servers, a Raspberry Pi), which updates itself
+        # when another device asks. Named as Rust names the machine.
+        for arch, machine in (("arm64", "aarch64"), ("amd64", "x86_64")):
+            program = f"uuob-{version}-linux-{arch}"
+            platforms[f"linux-{machine}"] = {
+                "url": f"https://github.com/{repo}/releases/download/uuob-v{version}/{program}",
+                "signature": (dist / f"{program}.sig").read_text().strip(),
+            }
     # No "name": Tauri's updater takes one for the version, and then can't read the feed.
     out = {
         "version": version,
         "pub_date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "platforms": {"android-aarch64": file("arm64.apk"), "darwin-aarch64": mac},
+        "platforms": platforms,
     }
     (dist / "releases" / f"{app}.json").write_text(json.dumps(out, indent=2) + "\n")
 

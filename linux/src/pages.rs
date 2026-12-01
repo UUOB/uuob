@@ -101,7 +101,8 @@ pub fn network(d: &Data, picked: Option<&str>, sender: &Sender) -> Vec<adw::Pref
         let online = dev["online"].as_bool() == Some(true);
         let status = if me { "This device" } else if online { "Online" } else { "Offline" };
         let keeps = if dev["keeper"].as_bool() == Some(true) { " · keeps everything" } else { "" };
-        let row = adw::ActionRow::builder().title(s(dev, "name")).subtitle(format!("{status} · {}{keeps}", platform(s(dev, "platform")))).build();
+        let version = dev["version"].as_str().map_or(" · an older UUOB".to_string(), |v| format!(" · UUOB {v}"));
+        let row = adw::ActionRow::builder().title(s(dev, "name")).subtitle(format!("{status} · {}{version}{keeps}", platform(s(dev, "platform")))).build();
         let phone = matches!(s(dev, "platform"), "android" | "ios");
         let tile = gtk::Box::builder().css_classes(["devtile"]).width_request(44).height_request(44).valign(gtk::Align::Center).halign(gtk::Align::Center).homogeneous(true).build();
         tile.append(&icon(if phone { "phone" } else { "laptop" }, 24));

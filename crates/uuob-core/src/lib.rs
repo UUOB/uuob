@@ -42,7 +42,7 @@ pub use crypto::{random32, sha256_hex};
 pub use error::{Error, Result};
 pub use files::{FileInfo, FileReader, FileWriter};
 pub use iroh::address_lookup::MemoryLookup;
-pub use net::{Access, AppInfo, ClientInfo, Keep, NetworkInfo};
+pub use net::{Access, AppInfo, ClientInfo, Keep, NetworkInfo, UpdateRequest, older};
 pub use people::{PersonSummary, ShareRef};
 pub use node::{
     AccessEntry, AppManifest, Client, Config, ContainerSummary, Device, Event, NetMode, Node, PersonRef, SharedWith, Status,

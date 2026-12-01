@@ -28,6 +28,7 @@ async fn ai_sees_only_what_it_was_granted() {
         data_dir: dir.path().into(),
         device_name: "A".into(),
         platform: "linux".into(),
+        version: "0.5.0".into(),
         net: NetMode::Local(MemoryLookup::new()),
     })
     .await
@@ -94,6 +95,7 @@ async fn apps_connect_by_allow_or_code() {
         data_dir: dir.path().into(),
         device_name: "Laptop".into(),
         platform: "linux".into(),
+        version: "0.5.0".into(),
         net: NetMode::Local(MemoryLookup::new()),
     })
     .await
@@ -210,6 +212,7 @@ async fn apps_keep_lists_in_their_own_containers() {
         data_dir: dir.path().into(),
         device_name: "Laptop".into(),
         platform: "linux".into(),
+        version: "0.5.0".into(),
         net: NetMode::Local(MemoryLookup::new()),
     })
     .await
@@ -305,6 +308,7 @@ async fn apps_store_and_read_files() {
         data_dir: dir.path().into(),
         device_name: "Laptop".into(),
         platform: "linux".into(),
+        version: "0.5.0".into(),
         net: NetMode::Local(MemoryLookup::new()),
     })
     .await
@@ -387,6 +391,7 @@ async fn the_owner_key_acts_as_the_user() {
             data_dir: dir.path().into(),
             device_name: "Server".into(),
             platform: "linux".into(),
+            version: "0.5.0".into(),
             net: NetMode::Local(MemoryLookup::new()),
         })
     };
@@ -448,6 +453,7 @@ async fn an_app_on_another_device_gets_the_app_routes_and_nothing_else() {
         data_dir: dir.path().into(),
         device_name: "Server".into(),
         platform: "linux".into(),
+        version: "0.5.0".into(),
         net: NetMode::Local(net.clone()),
     })
     .await
@@ -559,6 +565,7 @@ async fn apps_bind_their_android_package() {
         data_dir: dir.path().into(),
         device_name: "Phone".into(),
         platform: "android".into(),
+        version: "0.5.0".into(),
         net: NetMode::Local(MemoryLookup::new()),
     })
     .await
@@ -607,6 +614,7 @@ async fn the_server_proves_it_is_this_uuob() {
         data_dir: dir.path().into(),
         device_name: "Phone".into(),
         platform: "android".into(),
+        version: "0.5.0".into(),
         net: NetMode::Local(MemoryLookup::new()),
     })
     .await

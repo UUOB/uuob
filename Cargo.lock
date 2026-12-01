@@ -6582,10 +6582,17 @@ name = "uuob-cli"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
+ "minisign",
+ "minisign-verify 0.2.5",
+ "semver",
+ "serde",
  "serde_json",
  "tempfile",
  "tokio",
+ "tracing",
  "tracing-subscriber",
+ "ureq",
  "uuob-api",
  "uuob-core",
 ]

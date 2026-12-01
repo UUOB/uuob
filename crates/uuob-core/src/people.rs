@@ -428,6 +428,7 @@ mod tests {
             data_dir: dir.path().into(),
             device_name: "Mac".into(),
             platform: "macos".into(),
+            version: "0.5.0".into(),
             net: NetMode::Local(MemoryLookup::new()),
         };
         let node = Node::open(config).await.unwrap();

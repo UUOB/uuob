@@ -184,9 +184,22 @@ updates itself: F-Droid (or the download page) brings new versions.
 
 UUOB updates itself the same way, from the same feed format and key
 (`crates/uuob-app/src/update.rs`): on a Mac the signed `.app.tar.gz` replaces
-`UUOB.app`; on Android it comes through F-Droid like the apps. Its
-version is in `crates/uuob-app/Cargo.toml`; the Mac and Android builds read it
-from there.
+`UUOB.app`; on Android it comes through F-Droid like the apps; the `uuob`
+program for Linux puts the signed program in its data folder (`bin/`), and the
+installed `uuob` hands over to it while it is newer, so no root is needed. Its
+version is in `crates/uuob-app/Cargo.toml`; the Mac and Android builds and
+`crates/uuob-cli/build.rs` read it from there.
+
+Every device writes the version it runs into the network document
+(`software/<device>`, kept apart from the device's own record, which older
+versions rewrite whole), so the Network page shows each device's version.
+"Update" on another device writes a request (`update/<device>`: the version
+wanted). That device's UUOB announces it once (`Event::UpdateRequested`) and
+updates itself from its own feed and key, never from anything in the request:
+the Mac app and `uuob run` install and restart, a phone asks its user to
+install it in F-Droid. How it went goes back into the request
+(`update_outcome`: `installing`, `notified`, or why it couldn't), and the
+request is done once the device runs that version.
 
 To publish a new version, raise the version (UUOB: `crates/uuob-app/Cargo.toml`;
 an app: `app/src-tauri/tauri.conf.json`), commit, push, and run:

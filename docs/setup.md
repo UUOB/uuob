@@ -75,7 +75,8 @@ themselves (Tasks, Calendar, Photos) are for Mac and Android.
    uuob status
    ```
 
-To update, run the install line again. `uuob help` lists all commands.
+To update, run the install line again, or press **Update** next to this computer on the Network page of
+another device (`uuob update all` asks every device on an older version). `uuob help` lists all commands.
 
 **With Docker instead:**
 
@@ -130,6 +131,10 @@ An app also works on a device where UUOB isn't installed. It then uses UUOB on y
 - **Updates.** On a computer, each app shows an **Update** button when a new version is out. Every update
   is signed and checked before it installs. On Android, UUOB and the apps update through F-Droid, or
   install the new version from the download page.
+- **Every device on the same version.** The Network page shows which UUOB version each device runs.
+  **Update** next to a device on an older version (or **Update all**) asks it to update: a Mac or a
+  server installs the update and restarts, a phone shows a notification to install it in F-Droid. A
+  device that is off updates when it next starts.
 
 ## Something not working?
 

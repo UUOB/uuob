@@ -29,6 +29,7 @@ async fn main() {
             data_dir: dir,
             device_name: name.into(),
             platform: platform.into(),
+            version: "0.5.0".into(),
             net: NetMode::Local(net.clone()),
         })
     };

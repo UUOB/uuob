@@ -229,6 +229,51 @@ pub fn set_settings(d: &mut AutoCommit, s: &Settings) -> Result<()> {
     doc::set_record(d, &ROOT, "settings", &map)
 }
 
+/// The UUOB version a device runs, written by that device only. It is kept
+/// apart from [`Member`], which devices on older versions rewrite whole
+/// (dropping fields they don't know).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Software {
+    pub version: String,
+}
+
+/// Another device asked this one to update UUOB to `to` or newer. Done once
+/// the device runs `to`; until then `outcome` says how it went, as written by
+/// the device asked ("installing", or why it couldn't).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct UpdateRequest {
+    pub to: String,
+    pub at: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outcome: Option<String>,
+}
+
+pub fn software(d: &AutoCommit) -> BTreeMap<String, Software> {
+    read_prefix(d, "software")
+}
+
+pub fn set_software(d: &mut AutoCommit, id: &str, s: &Software) -> Result<()> {
+    write_entry(d, "software", id, s)
+}
+
+pub fn updates(d: &AutoCommit) -> BTreeMap<String, UpdateRequest> {
+    read_prefix(d, "update")
+}
+
+pub fn set_update(d: &mut AutoCommit, id: &str, u: &UpdateRequest) -> Result<()> {
+    write_entry(d, "update", id, u)
+}
+
+/// Whether version `a` is older than `b` ("0.5.2" < "0.5.10"). Versions that
+/// don't read as numbers are never older.
+pub fn older(a: &str, b: &str) -> bool {
+    let parse = |v: &str| -> Option<Vec<u64>> { v.trim_start_matches('v').split(['.', '-', '+']).take(3).map(|n| n.parse().ok()).collect() };
+    match (parse(a), parse(b)) {
+        (Some(a), Some(b)) => a < b,
+        _ => false,
+    }
+}
+
 pub fn members(d: &AutoCommit) -> BTreeMap<String, Member> {
     read_prefix(d, "member")
 }
@@ -449,4 +494,21 @@ pub fn doc_id(container: &str, generation: i64) -> String {
 pub fn parse_doc_id(id: &str) -> Option<(&str, i64)> {
     let (c, g) = id.rsplit_once('~')?;
     Some((c, g.parse().ok()?))
+}
+
+#[cfg(test)]
+mod version_tests {
+    use super::older;
+
+    #[test]
+    fn versions_compare_as_numbers() {
+        assert!(older("0.5.9", "0.5.10"));
+        assert!(older("0.5.3", "1.0.0"));
+        assert!(older("v0.5.2", "0.5.3"));
+        assert!(!older("0.5.10", "0.5.9"));
+        assert!(!older("0.5.3", "0.5.3"));
+        // Something that isn't a version is never older (or asked to update).
+        assert!(!older("dev", "0.5.3"));
+        assert!(!older("0.5.3", "dev"));
+    }
 }

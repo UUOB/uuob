@@ -176,6 +176,8 @@ final class Shell {
                 await loadAsks()
                 continue
             case "device_joined": show("\(e.name.string) joined your network")
+            // Another device asked this Mac to update UUOB: as the Update button does.
+            case "update_requested": installUpdate(asked: true)
             case "removed_from_network": show("This device was removed from the network")
             case "lagged": await loadAsks()
             default: break
@@ -193,21 +195,30 @@ final class Shell {
     }
 
     /// Downloads the new version, checks its signature, puts it in place of this app and restarts.
-    func installUpdate() {
+    /// `asked`: another device asked for it; how it went goes back to that device.
+    func installUpdate(asked: Bool = false) {
+        guard !updating else { return }
         updating = true
         updateError = nil
         Task {
+            let outcome = { (text: String) async in
+                if asked { _ = try? await Core.call("update_outcome", ["outcome": text]) }
+            }
             do {
                 let done = try await Core.call("update_install")
                 if let app = done.restart.str {
+                    await outcome("installing")
                     let reopen = Process()
                     reopen.executableURL = URL(fileURLWithPath: "/bin/sh")
                     reopen.arguments = ["-c", "sleep 1; open \"$0\"", app]
                     try reopen.run()
                     NSApp.terminate(nil)
+                } else {
+                    await outcome("No newer version is published for it yet.")
                 }
             } catch {
                 updateError = error.localizedDescription
+                await outcome(error.localizedDescription)
             }
             updating = false
         }

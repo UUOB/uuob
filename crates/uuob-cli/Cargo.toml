@@ -14,7 +14,18 @@ uuob-api = { path = "../uuob-api" }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "signal"] }
 serde_json = "1"
 anyhow = "1"
+tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# Updating itself: the same feed and signatures as the UUOB app (crates/uuob-app/src/update.rs).
+ureq = "3"
+semver = "1"
+minisign-verify = "0.2"
+base64 = "0.22"
+serde = { version = "1", features = ["derive"] }
+
 [dev-dependencies]
+# The update feed's own tests (crates/uuob-update/src/feed.rs) sign with it.
+minisign = "0.7"
 tempfile = "3"

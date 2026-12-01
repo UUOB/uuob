@@ -36,7 +36,7 @@ use crate::{Linked, bearer, client};
 /// `remote`: the app is on another device and reaches this one through the
 /// tunnel. `?prove=<nonce>` adds `proof` (see [`crate::proof`]), only here.
 pub(crate) async fn hello(State(node): State<Node>, linked: Option<Extension<Linked>>, Query(q): Query<Hello>) -> Json<Value> {
-    let mut hello = json!({ "uuob": env!("CARGO_PKG_VERSION"), "device": node.status().device_name, "remote": linked.is_some() });
+    let mut hello = json!({ "uuob": node.version(), "device": node.status().device_name, "remote": linked.is_some() });
     let nonce = q.prove.filter(|n| linked.is_none() && !n.is_empty() && n.len() <= 128);
     if let Some(proof) = nonce.as_deref().and_then(crate::proof) {
         hello["proof"] = proof.into();

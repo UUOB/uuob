@@ -33,6 +33,7 @@ async fn node(dir: &TempDir, name: &str, net: &MemoryLookup) -> Node {
         data_dir: dir.path().to_path_buf(),
         device_name: name.into(),
         platform: "linux".into(),
+        version: "0.5.0".into(),
         net: NetMode::Local(net.clone()),
     };
     Node::open(cfg).await.unwrap()

@@ -4,6 +4,12 @@ private func platformName(_ p: String) -> String {
     ["linux": "Linux", "macos": "macOS", "windows": "Windows", "android": "Android", "ios": "iOS"][p] ?? p
 }
 
+/// Whether version `a` is older than `b` ("0.5.9" < "0.5.10"), as UUOB compares them.
+func olderVersion(_ a: String, _ b: String) -> Bool {
+    let parse = { (v: String) in v.split(whereSeparator: { ".-+".contains($0) }).prefix(3).map { Int($0) ?? -1 } }
+    return parse(a).lexicographicallyPrecedes(parse(b))
+}
+
 /// Network: the graph of who is where, then your devices.
 struct NetworkView: View {
     @Environment(Shell.self) private var shell
@@ -19,10 +25,66 @@ struct NetworkView: View {
         if let d = try? await Core.call("devices") { devices = d.array }
     }
 
+    /// The newest UUOB known here: the newest a device runs, or one published for this Mac.
+    private var newest: String? {
+        (devices.compactMap { $0.version.str } + [shell.update].compactMap { $0 }).max(by: olderVersion)
+    }
+
+    /// Devices on an older UUOB that can be asked to update (a device on a
+    /// version from before this doesn't say its version, and doesn't listen).
+    private var behind: [J] {
+        guard let n = newest else { return [] }
+        return devices.filter { !$0.is_self.bool && $0.version.str.map { olderVersion($0, n) } == true && mayAsk($0) }
+    }
+
+    /// No update asked of it yet, or the last one failed: it may be asked (again).
+    private func mayAsk(_ d: J) -> Bool {
+        guard d.update.to.str != nil else { return true }
+        guard let outcome = d.update.outcome.str else { return false }
+        // An install that hasn't finished after 10 minutes went wrong (the restart, say): ask again.
+        if outcome == "installing" { return Date().timeIntervalSince1970 * 1000 - d.update.at.double > 600_000 }
+        return outcome != "notified"
+    }
+
+    private func askToUpdate(_ ds: [J]) {
+        guard let n = newest else { return }
+        shell.act {
+            try await Core.call("request_update", ["devices": ds.map(\.id), "to": n])
+            shell.show(ds.count == 1 ? "Asked \(ds[0].name.string) to update" : "Asked \(ds.count) devices to update")
+            await load()
+        }
+    }
+
+    /// Under a device's name: its version, and how an update asked of it goes.
+    private func versionLine(_ d: J) -> String {
+        guard let v = d.version.str else { return " · an older UUOB" }
+        return " · UUOB \(v)"
+    }
+
+    private func updateLine(_ d: J) -> String? {
+        guard let to = d.update.to.str else { return nil }
+        switch d.update.outcome.str {
+        case nil: return d.online.bool ? "Asked to update to \(to)" : "Updates to \(to) when it’s next online"
+        case "installing": return "Updating to \(to)…"
+        // A phone: only its app store may install UUOB, so it asked its user.
+        case "notified": return "Waiting for the update to \(to) to be installed on it"
+        case let why?: return "Couldn’t update to \(to): \(why)"
+        }
+    }
+
     var body: some View {
         Page(title: "Network") {
             GraphView().padding(.top, 14)
             Card("Devices") {
+                if behind.count > 1, let n = newest {
+                    HStack(spacing: 14) {
+                        Text("\(behind.count) devices run an older UUOB than \(n)")
+                            .font(.system(size: 14)).foregroundStyle(Look.text2)
+                        Spacer()
+                        Button("Update all") { askToUpdate(behind) }.buttonStyle(UuobButton(.primary, small: true))
+                            .uuobHint("Each device installs UUOB \(n) when it’s online")
+                    }
+                }
                 ForEach(devices) { d in
                     HStack(spacing: 14) {
                         Ico(d.platform.string == "android" || d.platform.string == "ios" ? "phone" : "laptop", size: 24)
@@ -36,11 +98,20 @@ struct NetworkView: View {
                             }
                             HStack(spacing: 6) {
                                 Dot(on: d.online.bool)
-                                Text("\(d.online.bool ? "Online" : "Offline") · \(platformName(d.platform.string))\(d.keeper.bool ? " · keeps everything" : "")")
+                                Text("\(d.online.bool ? "Online" : "Offline") · \(platformName(d.platform.string))\(versionLine(d))\(d.keeper.bool ? " · keeps everything" : "")")
                                     .font(.system(size: 13)).foregroundStyle(Look.text2)
+                            }
+                            if let line = updateLine(d) {
+                                Text(line).font(.system(size: 13))
+                                    .foregroundStyle(d.update.outcome.str.map { $0 != "installing" && $0 != "notified" } == true ? Look.danger : Look.text2)
+                                    .lineLimit(3)
                             }
                         }
                         Spacer()
+                        if behind.contains(where: { $0.id == d.id }) {
+                            Button("Update") { askToUpdate([d]) }.buttonStyle(UuobButton(small: true))
+                                .uuobHint("Asks \(d.name.string) to install UUOB \(newest ?? "")")
+                        }
                         if d.is_self.bool {
                             Button { renaming = d } label: { Ico("edit", size: 18) }
                                 .buttonStyle(IconButtonStyle()).uuobHint("Rename")

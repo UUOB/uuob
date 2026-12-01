@@ -46,6 +46,12 @@ object Core {
     scope.launch {
       while (true) {
         val e = JSONObject(app.uuob.core.nextEvent())
+        // Another device asked this phone to update UUOB: Android lets only F-Droid
+        // install it, so the phone asks the user, and the asker is told.
+        if (e.optString("type") == "update_requested") {
+          UpdateNotice.show(ctx.applicationContext, e.optString("to"))
+          runCatching { call("update_outcome", JSONObject().put("outcome", "notified")) }
+        }
         changes.emit(e)
         if (e.optString("type") == "closed") delay(1000)
       }

@@ -66,6 +66,40 @@ private sealed interface DeviceSheet {
 
 private fun platformName(p: String) = mapOf("linux" to "Linux", "macos" to "macOS", "windows" to "Windows", "android" to "Android", "ios" to "iOS")[p] ?: p
 
+/** Whether version `a` is older than `b` ("0.5.9" < "0.5.10"), as UUOB compares them. */
+fun olderVersion(a: String, b: String): Boolean {
+  fun parse(v: String) = v.trimStart('v').split('.', '-', '+').take(3).map { it.toIntOrNull() ?: -1 }
+  val (x, y) = parse(a) to parse(b)
+  for (i in 0 until maxOf(x.size, y.size)) {
+    val (p, q) = x.getOrElse(i) { -1 } to y.getOrElse(i) { -1 }
+    if (p != q) return p < q
+  }
+  return false
+}
+
+private fun JSONObject.version() = optString("version").takeIf { has("version") && !isNull("version") }
+
+/** No update asked of it yet, or the last one failed: it may be asked (again). */
+private fun JSONObject.mayAsk(): Boolean {
+  val u = optJSONObject("update") ?: return true
+  val outcome = u.optString("outcome").takeIf { u.has("outcome") && !u.isNull("outcome") } ?: return false
+  // An install that hasn't finished after 10 minutes went wrong (the restart, say): ask again.
+  if (outcome == "installing") return System.currentTimeMillis() - u.optLong("at") > 10 * 60_000
+  return outcome != "notified"
+}
+
+/** How an update asked of a device goes, under its name. */
+private fun updateLine(d: JSONObject): String? {
+  val u = d.optJSONObject("update") ?: return null
+  val to = u.optString("to")
+  return when (val outcome = u.optString("outcome").takeIf { u.has("outcome") && !u.isNull("outcome") }) {
+    null -> if (d.optBoolean("online")) "Asked to update to $to" else "Updates to $to when it’s next online"
+    "installing" -> "Updating to $to…"
+    "notified" -> if (d.optBoolean("is_self")) "Install UUOB $to in F-Droid, as another device asked" else "Waiting for the update to $to to be installed on it"
+    else -> "Couldn’t update to $to: $outcome"
+  }
+}
+
 /** The devices, loaded for a tab and reloaded on every change. */
 @Composable
 private fun rememberDevices(shell: Shell): Pair<List<JSONObject>, suspend () -> Unit> {
@@ -83,11 +117,28 @@ fun NetworkScreen(shell: Shell, top: @Composable () -> Unit) {
   fun reload() = shell.act { load() }
   val alone = devices.size <= 1
   val me = devices.firstOrNull { it.optBoolean("is_self") }
+  // The newest UUOB a device runs, and the other devices on an older one that
+  // can be asked (a device from before this doesn't say its version).
+  val newest = devices.mapNotNull { it.version() }.maxWithOrNull { a, b -> if (olderVersion(a, b)) -1 else if (olderVersion(b, a)) 1 else 0 }
+  val behind = devices.filter { d -> !d.optBoolean("is_self") && newest != null && d.version()?.let { olderVersion(it, newest) } == true && d.mayAsk() }
+  fun ask(ds: List<JSONObject>) = shell.act {
+    Core.call("request_update", params("devices" to org.json.JSONArray(ds.map { it.optString("id") }), "to" to newest))
+    shell.toast(if (ds.size == 1) "Asked ${ds[0].optString("name")} to update" else "Asked ${ds.size} devices to update")
+    load()
+  }
 
   Page("Network", "", top) {
     block { Graph(shell, devices) }
     block {
       Section("Devices") {
+        if (behind.size > 1) {
+          Item(
+            colors = clearItem(),
+            headlineContent = { Text("${behind.size} devices run an older UUOB than $newest", color = Look.text2) },
+            trailingContent = { UButton(onClick = { ask(behind) }) { Text("Update all") } },
+          )
+          Line()
+        }
         devices.forEachIndexed { i, d ->
           if (i > 0) Line()
           val self = d.optBoolean("is_self")
@@ -108,12 +159,20 @@ fun NetworkScreen(shell: Shell, top: @Composable () -> Unit) {
               Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Dot(d.optBoolean("online"))
                 val keeps = if (d.optBoolean("keeper")) " · keeps everything" else ""
-                Text("${if (d.optBoolean("online")) "Online" else "Offline"} · ${platformName(d.optString("platform"))}$keeps")
+                val version = d.version()?.let { " · $it" } ?: " · an older UUOB"
+                Text("${if (d.optBoolean("online")) "Online" else "Offline"} · ${platformName(d.optString("platform"))}$version$keeps")
+              }
+              updateLine(d)?.let { line ->
+                val failed = d.optJSONObject("update")?.optString("outcome")?.let { it.isNotEmpty() && it != "installing" && it != "notified" } == true
+                Text(line, color = if (failed) androidx.compose.material3.MaterialTheme.colorScheme.error else Look.text2, maxLines = 3)
               }
             },
             trailingContent = {
               if (self) IconBtn(hint = "Rename", onClick = { sheet = DeviceSheet.Rename }) { Ico("edit", "Rename") }
-              else IconBtn(hint = "Remove from network", onClick = { sheet = DeviceSheet.Remove(d) }) { Ico("trash", "Remove from network") }
+              else Row(verticalAlignment = Alignment.CenterVertically) {
+                if (d in behind) UTonal(onClick = { ask(listOf(d)) }) { Text("Update") }
+                IconBtn(hint = "Remove from network", onClick = { sheet = DeviceSheet.Remove(d) }) { Ico("trash", "Remove from network") }
+              }
             },
           )
         }
