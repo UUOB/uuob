@@ -20,7 +20,7 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use iroh::endpoint::{Connection, ConnectionError, RecvStream, SendStream};
 use iroh::protocol::{AcceptError, ProtocolHandler};
@@ -28,8 +28,10 @@ use iroh::{Endpoint, EndpointId, SecretKey};
 use serde::{Deserialize, Serialize};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc;
+use tokio::time::Instant;
 use tracing::{debug, info};
 
+use crate::backoff::{Backoff, Policy};
 use crate::crypto;
 use crate::error::{Error, Result};
 use crate::net;
@@ -121,12 +123,14 @@ struct Linked {
     dialing: bool,
     /// The last time they were asked, none answered: don't keep the app waiting.
     away: bool,
-    tried: Option<Instant>,
+    /// When to ask again after no device answered: later each time, so an
+    /// app left running while every device is off doesn't keep asking.
+    retry: Backoff<()>,
 }
 
 impl Linked {
     fn new(endpoint: Endpoint, devices: Vec<String>) -> Linked {
-        Linked { endpoint, devices, conn: None, dialing: false, away: false, tried: None }
+        Linked { endpoint, devices, conn: None, dialing: false, away: false, retry: Backoff::new(Policy::APP_LINK) }
     }
 }
 
@@ -145,8 +149,6 @@ struct TunnelInner {
 #[derive(Clone)]
 pub struct Tunnel(Arc<TunnelInner>);
 
-/// After no device answered: ask again this much later at the earliest.
-const RETRY_AFTER: Duration = Duration::from_secs(3);
 const DIAL_TIMEOUT: Duration = Duration::from_secs(8);
 /// How long a request waits for a device to be found before it fails (the
 /// app then works on what it last saw and queues changes).
@@ -271,7 +273,7 @@ impl Tunnel {
                         Some(_) => {}
                     }
                 }
-                if !l.dialing && !l.tried.is_some_and(|at| at.elapsed() < RETRY_AFTER) {
+                if !l.dialing && l.retry.due(&(), Instant::now()) {
                     l.dialing = true;
                     tokio::spawn(self.clone().ask_devices(l.endpoint.clone(), l.devices.clone()));
                 }
@@ -309,8 +311,10 @@ impl Tunnel {
         // Linked anew meanwhile: this round was for the old link.
         if let Some(l) = link.as_mut().filter(|l| l.endpoint.id() == endpoint.id()) {
             l.dialing = false;
-            l.tried = Some(Instant::now());
             l.away = found.is_none();
+            if found.is_none() {
+                l.retry.failed(&(), Instant::now());
+            }
             match found {
                 Some((conn, devices)) => {
                     if devices != l.devices && !devices.is_empty() {
@@ -319,7 +323,7 @@ impl Tunnel {
                         let _ = self.save(&Link { key, devices: l.devices.clone() });
                     }
                     l.conn = Some(conn);
-                    l.tried = None;
+                    l.retry.reached(&());
                 }
                 None if removed => self.unlink(&mut link).await,
                 None => {}

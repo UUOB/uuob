@@ -12,16 +12,18 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Weak;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use anyhow::bail;
-use iroh::EndpointId;
+use iroh::{EndpointId, Watcher};
 use iroh::endpoint::Connection;
 use iroh::protocol::{AcceptError, ProtocolHandler};
 use serde::{Deserialize, Serialize};
 use tokio::sync::broadcast::error::RecvError;
-use tracing::{debug, warn};
+use tracing::{debug, info, trace, warn};
 
+use crate::backoff::Change;
 use crate::net::{self, Access, NET_DOC};
 use crate::node::{Inner, Node, SYNC_ALPN};
 use crate::people::About;
@@ -56,7 +58,7 @@ impl ProtocolHandler for SyncHandler {
             conn.close(1u32.into(), b"not a member");
             return Ok(());
         }
-        if let Err(e) = run_session(node, conn, false).await {
+        if let Err(e) = run_session(node, conn, false, &AtomicBool::new(false)).await {
             debug!(peer = %remote.fmt_short(), "session ended: {e:#}");
         }
         Ok(())
@@ -64,17 +66,38 @@ impl ProtocolHandler for SyncHandler {
 }
 
 /// Keep trying to connect to every device we should be connected to: our
-/// own, and those of the people we are linked with.
+/// own, and those of the people we are linked with. One that can't be
+/// reached is tried less and less often (`backoff.rs`), however often the
+/// loop is woken.
 pub(crate) async fn dial_loop(weak: Weak<Inner>) {
     let mut shutdown = match weak.upgrade() {
         Some(i) => i.shutdown.subscribe(),
         None => return,
     };
+    let mut last = (std::time::SystemTime::now(), tokio::time::Instant::now());
+    // This device's own addresses: when they change, its network changed
+    // (Wi-Fi came back, another network), and waiting peers are tried again.
+    let mut addrs = match weak.upgrade() {
+        Some(i) => i.endpoint.watch_addr(),
+        None => return,
+    };
+    let mut seen = addrs.get();
+    let mut revived: Option<tokio::time::Instant> = None;
     loop {
         {
             let Some(node) = Node::from_weak(&weak) else { return };
+            // The clock moved on much more than the loop did: this device was
+            // asleep, and every device is worth trying again now.
+            let woke = (std::time::SystemTime::now(), tokio::time::Instant::now());
+            let slept = woke.0.duration_since(last.0).unwrap_or_default().saturating_sub(woke.1 - last.1);
+            last = woke;
+            let now = tokio::time::Instant::now();
+            if slept > Duration::from_secs(60) {
+                node.0.dial_backoff.lock().unwrap().retry_now(now, true);
+            }
             for eid in node.dial_targets() {
                 let busy = node.0.peers.lock().unwrap().contains_key(&eid)
+                    || !node.0.dial_backoff.lock().unwrap().due(&eid, now)
                     || !node.0.dialing.lock().unwrap().insert(eid);
                 if busy {
                     continue;
@@ -83,14 +106,25 @@ pub(crate) async fn dial_loop(weak: Weak<Inner>) {
                 tokio::spawn(async move {
                     let res = tokio::time::timeout(Duration::from_secs(20), node.0.endpoint.connect(eid, SYNC_ALPN)).await;
                     node.0.dialing.lock().unwrap().remove(&eid);
-                    match res {
-                        Ok(Ok(conn)) => {
-                            if let Err(e) = run_session(node, conn, true).await {
-                                debug!(peer = %eid.fmt_short(), "session ended: {e:#}");
-                            }
-                        }
-                        Ok(Err(e)) => debug!(peer = %eid.fmt_short(), "connect failed: {e}"),
-                        Err(_) => debug!(peer = %eid.fmt_short(), "connect timed out"),
+                    let registered = AtomicBool::new(false);
+                    let why = match res {
+                        Ok(Ok(conn)) => match run_session(node.clone(), conn, true, &registered).await {
+                            Err(e) => format!("session ended: {e:#}"),
+                            Ok(()) => "session ended".into(),
+                        },
+                        Ok(Err(e)) => format!("connect failed: {e}"),
+                        Err(_) => "connect timed out".into(),
+                    };
+                    if registered.load(Ordering::Relaxed) {
+                        debug!(peer = %eid.fmt_short(), "{why}");
+                        return;
+                    }
+                    trace!(peer = %eid.fmt_short(), "dial failed: {why}");
+                    let change = node.0.dial_backoff.lock().unwrap().failed(&eid, tokio::time::Instant::now());
+                    match change {
+                        Change::BackedOff => info!(peer = %eid.fmt_short(), "can't reach device ({why}); trying again less and less often, at most every 5 minutes"),
+                        Change::Dormant => info!(peer = %eid.fmt_short(), "device not reached for a day; trying it once an hour (it can still connect here)"),
+                        Change::None => {}
                     }
                 });
             }
@@ -99,13 +133,27 @@ pub(crate) async fn dial_loop(weak: Weak<Inner>) {
         let Some(inner) = wake else { return };
         tokio::select! {
             _ = tokio::time::sleep(Duration::from_secs(10)) => {}
-            _ = inner.wake.notified() => {}
+            _ = inner.wake.notified() => {
+                // Many changes in a row wake it many times; one round is enough.
+                tokio::time::sleep(Duration::from_millis(250)).await;
+            }
+            Ok(addr) = addrs.updated() => {
+                // At most once in five minutes, so a network that keeps
+                // changing can't bring back the storm.
+                let changed = addr.ip_addrs().ne(seen.ip_addrs()) || addr.relay_urls().ne(seen.relay_urls());
+                seen = addr;
+                if changed && revived.is_none_or(|at| at.elapsed() >= Duration::from_secs(5 * 60)) {
+                    revived = Some(tokio::time::Instant::now());
+                    inner.dial_backoff.lock().unwrap().retry_now(tokio::time::Instant::now(), false);
+                }
+            }
             _ = shutdown.changed() => return,
         }
     }
 }
 
-async fn run_session(node: Node, conn: Connection, initiated_by_me: bool) -> anyhow::Result<()> {
+/// `registered` turns true once the other device is taken as a peer.
+async fn run_session(node: Node, conn: Connection, initiated_by_me: bool, registered: &AtomicBool) -> anyhow::Result<()> {
     let remote = conn.remote_id();
     let network = node.read_net(|d| net::network(d).map(|n| n.id).unwrap_or_default());
     // `Some` when the other device belongs to a person we are linked with.
@@ -138,7 +186,10 @@ async fn run_session(node: Node, conn: Connection, initiated_by_me: bool) -> any
         }
     }
 
-    let Some(session) = node.register_peer(remote, &conn, initiated_by_me) else {
+    let taken = node.register_peer(remote, &conn, initiated_by_me);
+    // Reached, even if another connection to it is the one kept.
+    registered.store(true, Ordering::Relaxed);
+    let Some(session) = taken else {
         conn.close(0u32.into(), b"duplicate");
         return Ok(());
     };

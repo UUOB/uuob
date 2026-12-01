@@ -6601,6 +6601,7 @@ dependencies = [
  "data-encoding",
  "gethostname",
  "iroh",
+ "n0-future",
  "postcard",
  "rand 0.8.8",
  "rusqlite",

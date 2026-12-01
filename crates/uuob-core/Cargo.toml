@@ -6,6 +6,7 @@ license.workspace = true
 
 [dependencies]
 iroh = "1.4"
+n0-future = "0.3"
 automerge = "0.12"
 rusqlite = { version = "0.42", features = ["bundled"] }
 chacha20poly1305 = "0.10"
@@ -23,5 +24,6 @@ postcard = { version = "1", features = ["alloc"] }
 gethostname = "1"
 
 [dev-dependencies]
+tokio = { version = "1", features = ["full", "test-util"] }
 tempfile = "3"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }

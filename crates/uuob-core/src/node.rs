@@ -258,6 +258,8 @@ pub(crate) struct Inner {
     pub(crate) doc_changes: broadcast::Sender<DocChange>,
     pub(crate) peers: Mutex<HashMap<EndpointId, PeerEntry>>,
     pub(crate) dialing: Mutex<HashSet<EndpointId>>,
+    /// Devices that could not be reached, and when to try each again.
+    pub(crate) dial_backoff: Mutex<crate::backoff::Backoff<EndpointId>>,
     pub(crate) invites: Mutex<HashMap<String, crate::pairing::PendingInvite>>,
     pub(crate) app_code_failures: std::sync::atomic::AtomicU32,
     /// Where requests of apps on other devices go (see `remote.rs`).
@@ -322,6 +324,7 @@ impl Node {
             doc_changes,
             peers: Mutex::new(HashMap::new()),
             dialing: Mutex::new(HashSet::new()),
+            dial_backoff: Mutex::new(crate::backoff::Backoff::new(crate::backoff::Policy::PEERS)),
             invites: Mutex::new(HashMap::new()),
             app_code_failures: Default::default(),
             remote: Mutex::new(None),
@@ -1243,6 +1246,10 @@ impl Node {
     /// the smaller id wins on both ends.
     pub(crate) fn register_peer(&self, remote: EndpointId, conn: &Connection, initiated_by_me: bool) -> Option<u64> {
         let session = self.0.next_session.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        // Connected, whoever dialed: it is tried as usual again.
+        if self.0.dial_backoff.lock().unwrap().reached(&remote) {
+            info!(peer = %remote.fmt_short(), "device is reachable again");
+        }
         let preferred_is_mine = self.0.me < remote;
         let mut peers = self.0.peers.lock().unwrap();
         if let Some(existing) = peers.get(&remote) {
@@ -1369,12 +1376,17 @@ pub(crate) async fn bind_endpoint_with(
     };
     let ep = match mode {
         NetMode::Internet => {
-            let ep = transport(Endpoint::builder(presets::N0))
+            // `presets::N0`, but with its lookups of other devices behind a
+            // cache (`lookup.rs`): this device still publishes its own record.
+            let ep = transport(Endpoint::builder(presets::Minimal))
+                .address_lookup(iroh::address_lookup::PkarrPublisher::n0_dns())
+                .relay_mode(iroh::endpoint::default_relay_mode())
                 .secret_key(secret)
                 .alpns(alpns)
                 .bind()
                 .await
                 .map_err(|e| anyhow::anyhow!("bind endpoint: {e}"))?;
+            crate::lookup::add_internet_lookups(&ep)?;
             ep
         }
         NetMode::Local(shared) => {

@@ -18,12 +18,14 @@
 //!   keep less, and storage devices chosen by the user keep it all.
 
 mod api;
+mod backoff;
 mod connect;
 mod crypto;
 mod doc;
 mod error;
 mod files;
 mod keep;
+mod lookup;
 mod net;
 mod node;
 mod pairing;
