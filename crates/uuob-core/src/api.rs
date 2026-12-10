@@ -42,6 +42,13 @@ fn params<T: DeserializeOwned>(p: Json) -> Result<T> {
     serde_json::from_value(p).map_err(|e| Error::Invalid(e.to_string()))
 }
 
+/// The settings for all apps, with this device's appearance beside them.
+fn with_look(s: crate::net::Settings, appearance: String) -> Json {
+    let mut v = serde_json::to_value(s).unwrap_or_default();
+    v["appearance"] = json!(appearance);
+    v
+}
+
 fn ok<T: serde::Serialize>(v: T) -> Result<Json> {
     Ok(serde_json::to_value(v).map_err(anyhow::Error::from)?)
 }
@@ -86,20 +93,33 @@ impl Node {
                 ok(self.list(client, &container_of(&r)?, &r.collection)?)
             }
             "containers" => ok(self.containers(client)?),
-            // Choices for all apps (time format, first day of the week). Any app
-            // may read and change them: the user changes them in whichever app.
-            "settings" => ok(self.read_net(crate::net::settings)),
+            // Choices for all apps (time format, first day of the week, and this
+            // device's appearance). Any app may read and change them: the user
+            // changes them in whichever app.
+            "settings" => {
+                let me = self.id().to_string();
+                ok(self.read_net(|d| with_look(crate::net::settings(d), crate::net::look(d, &me))))
+            }
             "set_settings" => {
                 #[derive(Deserialize)]
                 #[serde(deny_unknown_fields)]
-                struct P { hour12: Option<bool>, sunday_first: Option<bool> }
-                let P { hour12, sunday_first } = params(p)?;
+                struct P { hour12: Option<bool>, sunday_first: Option<bool>, appearance: Option<String> }
+                let P { hour12, sunday_first, appearance } = params(p)?;
+                if appearance.as_deref().is_some_and(|a| !crate::net::APPEARANCES.contains(&a)) {
+                    return Err(Error::Invalid(format!("appearance is one of {}", crate::net::APPEARANCES.join(", "))));
+                }
+                let me = self.id().to_string();
                 ok(self.write_net(|d| {
                     let mut s = crate::net::settings(d);
-                    if let Some(v) = hour12 { s.hour12 = v; }
-                    if let Some(v) = sunday_first { s.sunday_first = v; }
-                    crate::net::set_settings(d, &s)?;
-                    Ok(s)
+                    if hour12.is_some() || sunday_first.is_some() {
+                        if let Some(v) = hour12 { s.hour12 = v; }
+                        if let Some(v) = sunday_first { s.sunday_first = v; }
+                        crate::net::set_settings(d, &s)?;
+                    }
+                    if let Some(a) = &appearance {
+                        crate::net::set_look(d, &me, a)?;
+                    }
+                    Ok(with_look(s, crate::net::look(d, &me)))
                 })?)
             }
             // How much of one of its containers this device keeps.

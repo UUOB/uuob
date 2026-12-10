@@ -204,6 +204,16 @@ struct SettingsView: View {
                     Text("Start at login").font(.system(size: 16, weight: .semibold))
                 }
                 Trailing {
+                    Segmented([("system", "Auto"), ("light", "Light"), ("dark", "Dark"), ("oled", "OLED")], selected: Appearance.shared.choice) { a in
+                        shell.act {
+                            try await Core.call("set_settings", ["appearance": a])
+                            await shell.refresh()
+                        }
+                    }
+                } label: {
+                    TwoLines(title: "Look", detail: "For UUOB and every app on this Mac")
+                }
+                Trailing {
                     Text(shell.serverError == nil ? "Running" : "Stopped").font(.system(size: 15, weight: .semibold)).foregroundStyle(shell.serverError == nil ? Look.ok : Look.danger)
                 } label: {
                     TwoLines(title: "Apps can connect", detail: shell.serverError ?? "AI server: \(url)")

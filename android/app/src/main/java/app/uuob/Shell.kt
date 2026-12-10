@@ -97,6 +97,8 @@ class Shell(private val scope: CoroutineScope) {
       status = Core.obj("status")
       people = Core.list("people")
       serverError = Core.call("server_error") as? String
+      // How this phone's apps look, UUOB's own screens too (set in any app's Settings, or here).
+      app.uuob.kit.Appearance.apply(Core.obj("settings").optString("appearance", "system"))
     } catch (_: Core.Failed) {}
   }
 

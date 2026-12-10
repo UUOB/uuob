@@ -146,6 +146,13 @@ pub fn settings(d: &Data, sender: &Sender) -> Vec<adw::PreferencesGroup> {
         .build();
     row.add_suffix(&gtk::Label::builder().label(if ok { "Running" } else { "Stopped" }).css_classes([if ok { "success" } else { "error" }]).build());
     this.add(&row);
+    let row = adw::ActionRow::builder().title("Look").subtitle("For UUOB and every app on this computer").build();
+    let s3 = sender.clone();
+    row.add_suffix(&choice(&[("system", "Auto"), ("light", "Light"), ("dark", "Dark"), ("oled", "OLED")], &uuob_kit_gtk::appearance(), move |a| {
+        uuob_kit_gtk::set_appearance(&a);
+        s3.input(Msg::Act("set_settings", json!({ "appearance": a }), None))
+    }));
+    this.add(&row);
     out.push(this);
 
     let alone = d.devices.len() <= 1;

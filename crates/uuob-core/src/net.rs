@@ -229,6 +229,25 @@ pub fn set_settings(d: &mut AutoCommit, s: &Settings) -> Result<()> {
     doc::set_record(d, &ROOT, "settings", &map)
 }
 
+/// How a device's apps look: "system" (light or dark as the device is),
+/// "light", "dark" or "oled" (dark on true black). Written by that device
+/// only, as a screen's choice: an OLED phone needn't turn the laptop black.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Look {
+    pub appearance: String,
+}
+
+/// The appearances a device may choose.
+pub const APPEARANCES: [&str; 4] = ["system", "light", "dark", "oled"];
+
+pub fn look(d: &AutoCommit, id: &str) -> String {
+    read_prefix::<Look>(d, "look").remove(id).map(|l| l.appearance).unwrap_or_else(|| "system".into())
+}
+
+pub fn set_look(d: &mut AutoCommit, id: &str, appearance: &str) -> Result<()> {
+    write_entry(d, "look", id, &Look { appearance: appearance.into() })
+}
+
 /// The UUOB version a device runs, written by that device only. It is kept
 /// apart from [`Member`], which devices on older versions rewrite whole
 /// (dropping fields they don't know).

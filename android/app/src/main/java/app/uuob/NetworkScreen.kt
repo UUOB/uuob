@@ -254,6 +254,15 @@ fun SettingsScreen(shell: Shell, top: @Composable () -> Unit) {
         Line()
         Item(
           colors = clearItem(),
+          headlineContent = { Text("Look") },
+          supportingContent = { Text("For UUOB and every app on this phone") },
+        )
+        Choice(listOf("system" to "Auto", "light" to "Light", "dark" to "Dark", "oled" to "OLED"), app.uuob.kit.Appearance.choice, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) { a ->
+          shell.act { Core.call("set_settings", params("appearance" to a)); shell.refresh() }
+        }
+        Line()
+        Item(
+          colors = clearItem(),
           headlineContent = { Text("Apps can connect") },
           supportingContent = shell.serverError?.let { e -> { Text(e) } },
           trailingContent = {

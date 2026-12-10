@@ -1302,7 +1302,7 @@ async fn settings_apply_to_every_app_and_device() {
     let cal = Client::App("calendar".into());
 
     // 24-hour time and Monday first, until someone chooses otherwise.
-    assert_eq!(a.call(&tasks(), "settings", json!({})).await.unwrap(), json!({"hour12": false, "sunday_first": false}));
+    assert_eq!(a.call(&tasks(), "settings", json!({})).await.unwrap(), json!({"hour12": false, "sunday_first": false, "appearance": "system"}));
     // Tasks on the laptop switches to AM/PM: Calendar on the phone sees it.
     a.call(&tasks(), "set_settings", json!({"hour12": true})).await.unwrap();
     eventually("the phone gets the time format", || {
@@ -1312,10 +1312,18 @@ async fn settings_apply_to_every_app_and_device() {
     // Two devices changing different choices at once keep both.
     b.call(&cal, "set_settings", json!({"sunday_first": true})).await.unwrap();
     eventually("both choices on both devices", || {
-        let want = json!({"hour12": true, "sunday_first": true});
+        let want = json!({"hour12": true, "sunday_first": true, "appearance": "system"});
         at_once(a.call(&tasks(), "settings", json!({}))) == want && at_once(b.call(&cal, "settings", json!({}))) == want
     })
     .await;
+    // The appearance is each device's own: the phone on true black, the laptop as it was.
+    b.call(&cal, "set_settings", json!({"appearance": "oled"})).await.unwrap();
+    assert_eq!(at_once(b.call(&cal, "settings", json!({})))["appearance"], json!("oled"));
+    a.call(&tasks(), "set_settings", json!({"hour12": false})).await.unwrap();
+    eventually("the laptop's change reaches the phone", || at_once(b.call(&cal, "settings", json!({})))["hour12"] == json!(false)).await;
+    assert_eq!(at_once(a.call(&tasks(), "settings", json!({})))["appearance"], json!("system"));
+    assert_eq!(at_once(b.call(&cal, "settings", json!({})))["appearance"], json!("oled"));
+    assert!(a.call(&tasks(), "set_settings", json!({"appearance": "pink"})).await.is_err());
     // Only known choices, with the right type.
     assert!(a.call(&tasks(), "set_settings", json!({"theme": "pink"})).await.is_err());
     assert!(a.call(&tasks(), "set_settings", json!({"hour12": "yes"})).await.is_err());

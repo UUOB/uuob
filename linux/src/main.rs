@@ -45,6 +45,8 @@ pub struct Data {
     pub autostart: bool,
     pub mcp_url: String,
     pub server_error: Option<String>,
+    /// "system", "light", "dark" or "oled": how this computer's apps look.
+    pub appearance: String,
 }
 
 async fn load(width: f64, open: Vec<String>) -> Data {
@@ -63,6 +65,7 @@ async fn load(width: f64, open: Vec<String>) -> Data {
         autostart: call("autostart", Value::Null).await.ok().and_then(|v| v.as_bool()).unwrap_or(false),
         mcp_url: call("mcp_url", Value::Null).await.ok().and_then(|v| v.as_str().map(String::from)).unwrap_or_default(),
         server_error: call("server_error", Value::Null).await.ok().and_then(|v| v.as_str().map(String::from)),
+        appearance: call("settings", Value::Null).await.ok().and_then(|v| v["appearance"].as_str().map(String::from)).unwrap_or_else(|| "system".into()),
     }
 }
 
@@ -380,6 +383,10 @@ impl relm4::Component for App {
     fn update_cmd_with_view(&mut self, w: &mut Widgets, cmd: Cmd, sender: ComponentSender<Self>, root: &Self::Root) {
         match cmd {
             Cmd::Loaded(data) => {
+                // UUOB's own window looks as this computer's apps do.
+                if data.appearance != uuob_kit_gtk::appearance() {
+                    uuob_kit_gtk::set_appearance(&data.appearance);
+                }
                 self.data = *data;
                 w.banner.set_title(&self.data.server_error.as_ref().map(|e| format!("{e} Close other copies of UUOB and open it again.")).unwrap_or_default());
                 w.banner.set_revealed(self.data.server_error.is_some());

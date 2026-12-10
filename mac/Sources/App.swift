@@ -100,6 +100,8 @@ final class Shell {
     /// Offers put aside until UUOB is opened again.
     var later: Set<String> = []
     var serverError: String?
+    /// "system", "light", "dark" or "oled": how this device's apps look.
+    var appearance = "system"
     /// The screen in the window. UUOB_SCREEN=access opens on that one (the screenshots in mac.yml).
     var screen: Screen? = Screen.allCases.first { "\($0)" == ProcessInfo.processInfo.environment["UUOB_SCREEN"] } ?? .network
     /// Add was asked for from the menu (⌘N): Access opens its chooser.
@@ -146,6 +148,9 @@ final class Shell {
         if let s = try? await Core.call("status") { status = s }
         if let p = try? await Core.call("people") { people = p.array }
         if let e = try? await Core.call("server_error") { serverError = e.str }
+        // How this device's apps look, UUOB's own window too (set in any app's Settings, or here).
+        if let a = (try? await Core.call("settings"))?.appearance.str { appearance = a }
+        Appearance.shared.apply(appearance)
     }
 
     func loadAsks() async {
@@ -157,6 +162,7 @@ final class Shell {
 
     /// Starts UUOB and follows its changes for as long as the app runs.
     func run() async {
+        Appearance.shared.apply(appearance)
         do {
             try await Core.start()
         } catch {
