@@ -10,7 +10,10 @@ struct AskSheet: View {
     private var connect: Bool { ask.kind.string == "connect" }
 
     var body: some View {
-        VStack(spacing: 14) {
+        SheetFrame(title: connect ? "“\(ask.name.string)” wants to use your network"
+                       : "“\(ask.app_name.string)” wants to \(ask.access.string == "write" ? "read and change" : "read") your \(ask.container_name.string) data",
+                   lead: connect ? "It gets its own place for its data, synced to all your devices. It can’t see anything else unless you allow it." : "You can change this any time in Access.",
+                   center: true) {
             HStack(spacing: 14) {
                 AppTile(app: ask.app.string, size: 58)
                 Ico("right", size: 22).foregroundStyle(Look.text3)
@@ -20,28 +23,12 @@ struct AskSheet: View {
                     AppTile(app: ask.container.string, size: 58)
                 }
             }
-            Group {
-                if connect {
-                    Text("“\(ask.name.string)” wants to use your network").font(.system(size: 22, weight: .semibold))
-                    Text("It gets its own place for its data, synced to all your devices. It can’t see anything else unless you allow it.").font(.system(size: 17)).foregroundStyle(Look.text2)
-                } else {
-                    Text("“\(ask.app_name.string)” wants to \(ask.access.string == "write" ? "read and change" : "read") your \(ask.container_name.string) data").font(.system(size: 22, weight: .semibold))
-                    Text("You can change this any time in Access.").font(.system(size: 17)).foregroundStyle(Look.text2)
-                }
-            }
-            .multilineTextAlignment(.center)
-            HStack(spacing: 10) {
-                Button("Don’t Allow") { answer(false) }.keyboardShortcut(.cancelAction)
-                Button("Allow") { answer(true) }.buttonStyle(UuobButton(.primary, large: true)).keyboardShortcut(.defaultAction)
-            }
-            .environment(\.fillButtons, true)
-            .padding(.top, 8)
+        } content: {
+            EmptyView()
+        } buttons: {
+            Button("Allow") { answer(true) }.buttonStyle(UuobButton(.primary, large: true)).keyboardShortcut(.defaultAction)
+            Button("Don’t allow") { answer(false) }.keyboardShortcut(.cancelAction)
         }
-        .padding(28)
-        .frame(width: 460)
-        .background(Look.elevated)
-        .foregroundStyle(Look.text)
-        .buttonStyle(UuobButton(large: true))
         .interactiveDismissDisabled()
     }
 
@@ -62,28 +49,24 @@ struct OfferSheet: View {
     let person: J
 
     var body: some View {
-        VStack(spacing: 14) {
-            HStack(spacing: 14) {
-                Avatar(name: person.name.string, size: 58)
-                Ico("right", size: 22).foregroundStyle(Look.text3)
-                AppTile(app: offer.app.string, size: 58)
-            }
-            Text("\(person.name.string) shared “\(offer.name.string)” with you").font(.system(size: 22, weight: .semibold)).multilineTextAlignment(.center)
-            Text("It will appear in \(offer.app_name.string) on all your devices. \(offer.access.string == "write" ? "You can both change it." : "You can view it, but not change it.")")
-                .font(.system(size: 17)).foregroundStyle(Look.text2).multilineTextAlignment(.center)
-            HStack(spacing: 10) {
-                Button("Decline") { answer(false) }
+        VStack(spacing: 0) {
+            SheetFrame(title: "\(person.name.string) shared “\(offer.name.string)” with you",
+                       lead: "It will appear in \(offer.app_name.string) on all your devices. \(offer.access.string == "write" ? "You can both change it." : "You can view it, but not change it.")",
+                       center: true) {
+                HStack(spacing: 14) {
+                    Avatar(name: person.name.string, size: 58)
+                    Ico("right", size: 22).foregroundStyle(Look.text3)
+                    AppTile(app: offer.app.string, size: 58)
+                }
+            } content: {
+                EmptyView()
+            } buttons: {
                 Button("Accept") { answer(true) }.buttonStyle(UuobButton(.primary, large: true)).keyboardShortcut(.defaultAction)
+                Button("Decline") { answer(false) }
+                Button("Later") { shell.later.insert(offer.container.string) }.keyboardShortcut(.cancelAction)
             }
-            .environment(\.fillButtons, true)
-            .padding(.top, 8)
-            Button("Later") { shell.later.insert(offer.container.string) }.buttonStyle(UuobButton(.ghost)).keyboardShortcut(.cancelAction)
         }
-        .padding(28)
-        .frame(width: 460)
         .background(Look.elevated)
-        .foregroundStyle(Look.text)
-        .buttonStyle(UuobButton(large: true))
     }
 
     private func answer(_ accept: Bool) {
@@ -141,31 +124,36 @@ struct ShareSheet: View {
                     SheetLead("From \(ask.app_name.string). People you choose get this and nothing else.")
                     VStack(spacing: 0) {
                         ForEach(shell.people) { p in
-                            HStack(spacing: 10) {
-                                Avatar(name: p.name.string, size: 30)
-                                Text(p.name.string)
-                                Spacer()
-                                Segmented([("none", "No access"), ("read", "Can view"), ("write", "Can edit")], selected: level(p)) { v in set(p, v) }
+                            // The face on the sheet's line, the name beside it, the access under the name.
+                            HStack(alignment: .top, spacing: 12) {
+                                Avatar(name: p.name.string, size: 36)
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Text(p.name.string).font(.system(size: 17, weight: .semibold)).lineLimit(1)
+                                        .frame(minHeight: 36)
+                                    Segmented([("none", "No access"), ("read", "Can view"), ("write", "Can edit")], selected: level(p)) { v in set(p, v) }
+                                }
+                                Spacer(minLength: 0)
                             }
-                            .padding(.vertical, 8)
-                            Rectangle().fill(Look.line).frame(height: 1)
+                            .padding(.vertical, 12)
+                            // Between rows, from the text column (36 face + 12).
+                            Rectangle().fill(Look.line).frame(height: 1).padding(.leading, 48)
                         }
                         Button(action: someoneNew) {
                             HStack {
                                 Ico("plus", size: 20)
                                 Text("Someone new…")
                                 Spacer()
-                                Ico("chevron", size: 18).foregroundStyle(Look.text3)
+                                Ico("chevron", size: 18).foregroundStyle(Look.text3).glyphEdge(.trailing, "chevron", size: 18, frame: 18)
                             }
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).foregroundStyle(Look.accent).padding(.vertical, 10)
+                        .buttonStyle(.plain).foregroundStyle(Look.accentText).padding(.vertical, 10)
                     }
                     .padding(.top, 12)
                 } footer: {
                     HStack {
                         Spacer()
-                        Button("Done") { done() }.buttonStyle(UuobButton(.primary, small: true)).keyboardShortcut(.defaultAction)
+                        Button("Done") { done() }.buttonStyle(UuobButton(.primary)).keyboardShortcut(.defaultAction)
                     }
                     .padding(.top, 18)
                 }

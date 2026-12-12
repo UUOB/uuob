@@ -78,9 +78,8 @@ object Look {
   val dark @Composable get() = MaterialTheme.colorScheme.background.luminance() < 0.5f
   /** `--bg-elevated`: sheets, the chosen segment, toasts. */
   val elevated @Composable get() = MaterialTheme.colorScheme.surface
-  /** `--line` and `--line-strong`. */
+  /** `--line`. */
   val line @Composable get() = app.uuob.kit.Tokens.line
-  val lineStrong @Composable get() = if (dark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.14f)
   /** `--text-2`, `--text-3`. */
   val text2 @Composable get() = app.uuob.kit.Tokens.text2
   val text3 @Composable get() = app.uuob.kit.Tokens.text3
@@ -119,62 +118,30 @@ fun Ico(name: String, contentDescription: String? = null, modifier: Modifier = M
 
 // ---------- buttons ----------
 
-enum class Kind { Plain, Primary, Danger, Ghost }
-
-/** `.btn`: a pill, 40 points high (`.lg`: 50), grey, blue, red or just blue text. */
-@Composable
-fun Btn(onClick: () -> Unit, modifier: Modifier = Modifier, kind: Kind = Kind.Plain, large: Boolean = false, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
-  val scheme = MaterialTheme.colorScheme
-  val (bg, fg) = when (kind) {
-    Kind.Plain -> app.uuob.kit.Tokens.surface2 to scheme.onSurface
-    Kind.Primary -> scheme.primary to Color.White
-    Kind.Danger -> Look.dangerSoft to scheme.error
-    Kind.Ghost -> Color.Transparent to scheme.primary
-  }
-  val press = remember { MutableInteractionSource() }
-  val pressed by press.collectIsPressedAsState()
-  val scale by animateFloatAsState(if (pressed) 0.97f else 1f, label = "press")
-  Row(
-    modifier.scale(scale).alpha(if (enabled) 1f else 0.45f).heightIn(min = if (large) 50.dp else 40.dp).clip(CircleShape).background(bg)
-      .clickable(press, androidx.compose.material3.ripple(color = fg), enabled = enabled, role = Role.Button, onClick = onClick)
-      .padding(horizontal = if (large) 26.dp else 18.dp),
-    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    CompositionLocalProvider(LocalContentColor provides fg) {
-      ProvideTextStyle(TextStyle(color = fg, fontSize = if (large) 17.sp else 15.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.15).sp)) { content() }
-    }
-  }
-}
-
-// The same names as Material's buttons had in these screens, so each reads as before.
+// The kit's buttons (`.btn`: pills 40 high, 50 `large`), under the names Material's buttons had in these screens.
 @Composable fun UButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, large: Boolean = false, content: @Composable RowScope.() -> Unit) =
-  Btn(onClick, modifier, Kind.Primary, large, enabled, content)
+  app.uuob.kit.Btn(onClick, modifier, app.uuob.kit.BtnKind.Primary, large, enabled, content = content)
 @Composable fun UTonal(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, large: Boolean = false, content: @Composable RowScope.() -> Unit) =
-  Btn(onClick, modifier, Kind.Plain, large, enabled, content)
+  app.uuob.kit.Btn(onClick, modifier, app.uuob.kit.BtnKind.Normal, large, enabled, content = content)
 @Composable fun UGhost(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, large: Boolean = false, content: @Composable RowScope.() -> Unit) =
-  Btn(onClick, modifier, Kind.Ghost, large, enabled, content)
+  app.uuob.kit.Btn(onClick, modifier, app.uuob.kit.BtnKind.Ghost, large, enabled, content = content)
 @Composable fun UDanger(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, large: Boolean = false, content: @Composable RowScope.() -> Unit) =
-  Btn(onClick, modifier, Kind.Danger, large, enabled, content)
-
-/** `.icon-btn`: a round 36 point button, grey until touched. `hint` shows on hover or a long press. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun IconBtn(hint: String, onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) =
-  TooltipBox(TooltipDefaults.rememberTooltipPositionProvider(), { PlainTooltip { Text(hint) } }, rememberTooltipState()) {
-    Box(
-      modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick),
-      contentAlignment = Alignment.Center,
-    ) { CompositionLocalProvider(LocalContentColor provides Look.text2) { content() } }
-  }
+  app.uuob.kit.Btn(onClick, modifier, app.uuob.kit.BtnKind.Danger, large, enabled, content = content)
 
 // ---------- rows ----------
 
 /**
- * `.row` in a `.group`: 14 by 18 points of padding, at least 56 high, a
- * semibold line with a grey caption under it. (The parameters are Material's
- * ListItem's, so the screens read as before; `colors` is not used.)
+ * `.row` in a `.group`: 18 of room at the sides, a semibold line with a grey caption under it.
+ * Without a leading tile: 14 above and below, at least 56 high. With one (a 36 tile, avatar or
+ * dot): the tile 18 from the left, top and bottom, so a one- or two-line row is 72 high with its
+ * text centred; text taller than that starts 18 from the top, the tile top-aligned beside it.
+ * `inset`: the side room (0 in a sheet, whose own 22 is the edge). (The other parameters are
+ * Material's ListItem's, so the screens read as before; `colors` is not used.)
  */
+/** A row's trailing ›, its glyph (not its 22 box) on the row's end, like an icon button's. */
+@Composable
+fun RowChevron() = Ico("chevron", null, Modifier.offset(x = app.uuob.kit.inkShift("chevron", 22.dp, 22.dp, app.uuob.kit.Edge.End)))
+
 @Composable
 fun Item(
   headlineContent: @Composable () -> Unit,
@@ -183,20 +150,49 @@ fun Item(
   leadingContent: (@Composable () -> Unit)? = null,
   trailingContent: (@Composable () -> Unit)? = null,
   @Suppress("UNUSED_PARAMETER") colors: Any? = null,
-) = Row(
-  modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 18.dp, vertical = 14.dp),
-  horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
+  inset: Dp = 18.dp,
 ) {
-  leadingContent?.invoke()
-  Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-    ProvideTextStyle(MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)) { headlineContent() }
-    if (supportingContent != null) {
-      CompositionLocalProvider(LocalContentColor provides Look.text2) {
-        ProvideTextStyle(MaterialTheme.typography.bodySmall.copy(color = Look.text2)) { supportingContent() }
+  val text: @Composable () -> Unit = {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      ProvideTextStyle(MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)) { headlineContent() }
+      if (supportingContent != null) {
+        CompositionLocalProvider(LocalContentColor provides Look.text2) {
+          ProvideTextStyle(MaterialTheme.typography.bodySmall.copy(color = Look.text2)) { supportingContent() }
+        }
       }
     }
   }
-  if (trailingContent != null) CompositionLocalProvider(LocalContentColor provides Look.text2) { trailingContent() }
+  val trailing: @Composable () -> Unit = { if (trailingContent != null) CompositionLocalProvider(LocalContentColor provides Look.text2) { trailingContent() } }
+  if (leadingContent == null) {
+    Row(
+      modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = inset, vertical = 14.dp),
+      horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Box(Modifier.weight(1f)) { text() }
+      trailing()
+    }
+    return
+  }
+  androidx.compose.ui.layout.Layout(
+    content = { Box { leadingContent() }; text(); Box { trailing() } },
+    modifier = modifier.fillMaxWidth().padding(horizontal = inset),
+  ) { ms, c ->
+    val pad = 18.dp.roundToPx(); val gap = 14.dp.roundToPx(); val row = 72.dp.roundToPx()
+    val free = androidx.compose.ui.unit.Constraints()
+    val lead = ms[0].measure(free)
+    val trail = ms[2].measure(free)
+    val textW = (c.maxWidth - lead.width - gap - if (trail.width > 0) trail.width + gap else 0).coerceAtLeast(0)
+    val body = ms[1].measure(androidx.compose.ui.unit.Constraints(minWidth = textW, maxWidth = textW))
+    // Two lines (a name and a caption) still fit a 72 row; more and the row grows, top-aligned.
+    val tall = body.height > row - 2 * 12.dp.roundToPx()
+    val h = if (tall) body.height + 2 * pad else maxOf(row, lead.height + 2 * pad)
+    layout(c.maxWidth, h) {
+      val leadY = if (tall) pad else (h - lead.height) / 2
+      lead.place(0, leadY)
+      body.place(lead.width + gap, if (tall) pad else (h - body.height) / 2)
+      trail.place(c.maxWidth - trail.width, leadY + (lead.height - trail.height) / 2)
+    }
+  }
 }
 
 /** The hairline between two rows. */
@@ -208,44 +204,6 @@ fun Line(modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().height(1.d
 /** `.switch`: the kit's, 51 by 31, green when on. */
 @Composable
 fun Toggle(checked: Boolean, onChange: (Boolean) -> Unit) = app.uuob.kit.WebSwitch(checked, onChange, Modifier.semantics { contentDescription = if (checked) "On" else "Off" })
-
-// ---------- text field ----------
-
-/** `.field`: 46 high, rounded, on grey; a blue ring while typing. */
-@Composable
-fun Field(
-  value: String,
-  onValueChange: (String) -> Unit,
-  modifier: Modifier = Modifier,
-  placeholder: (@Composable () -> Unit)? = null,
-  @Suppress("UNUSED_PARAMETER") singleLine: Boolean = true,
-  textStyle: TextStyle? = null,
-  keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
-  keyboardActions: KeyboardActions = KeyboardActions.Default,
-) {
-  val scheme = MaterialTheme.colorScheme
-  val focus = remember { MutableInteractionSource() }
-  val focused by focus.collectIsFocusedAsState()
-  val style = (textStyle ?: MaterialTheme.typography.bodyLarge).copy(color = scheme.onSurface)
-  BasicTextField(
-    value, onValueChange,
-    modifier.fillMaxWidth()
-      .then(if (focused) Modifier.border(4.dp, Look.accentSoft, RoundedCornerShape(15.dp)).padding(3.dp) else Modifier.padding(3.dp))
-      .heightIn(min = 46.dp).clip(RoundedCornerShape(12.dp))
-      .background(if (focused) scheme.surfaceContainer else app.uuob.kit.Tokens.surface2)
-      .border(1.dp, if (focused) scheme.primary else Look.line, RoundedCornerShape(12.dp)),
-    textStyle = style, singleLine = true, keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
-    interactionSource = focus, cursorBrush = SolidColor(scheme.primary),
-    decorationBox = { inner ->
-      Box(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), contentAlignment = if (style.textAlign == androidx.compose.ui.text.style.TextAlign.Center) Alignment.Center else Alignment.CenterStart) {
-        if (value.isEmpty() && placeholder != null) {
-          CompositionLocalProvider(LocalContentColor provides Look.text3) { ProvideTextStyle(style.copy(color = Look.text3)) { placeholder() } }
-        }
-        inner()
-      }
-    },
-  )
-}
 
 // ---------- sheets ----------
 
@@ -264,11 +222,6 @@ fun Sheet(
   ProvideTextStyle(MaterialTheme.typography.bodyLarge) { content() }
 }
 
-/** Two buttons side by side at the bottom of a sheet (`.actions`). */
-@Composable
-fun Actions(content: @Composable RowScope.() -> Unit) =
-  Row(Modifier.fillMaxWidth().padding(top = 22.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), content = content)
-
 /** A grey lead line, as under a page's or a sheet's title. */
 @Composable
 fun Secondary(text: String, modifier: Modifier = Modifier, center: Boolean = false) =
@@ -279,7 +232,7 @@ fun Secondary(text: String, modifier: Modifier = Modifier, center: Boolean = fal
 fun Tag(text: String) =
   Text(
     text, Modifier.padding(start = 6.dp).clip(CircleShape).background(Look.accentSoft).padding(horizontal = 8.dp, vertical = 2.dp),
-    style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.primary,
+    style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), color = app.uuob.kit.Tokens.accentText,
   )
 
 /** A border for cards: `--line`. */

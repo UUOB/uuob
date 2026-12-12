@@ -63,10 +63,11 @@ struct AppsView: View {
         Page(title: groups.first?.name ?? "", back: { dismiss() }) {
             ForEach(groups) { g in
                 Card {
-                    HStack(spacing: 12) {
-                        AppTile(app: g.id, size: 40)
+                    TileRow {
+                        AppTile(app: g.id, size: 36)
+                    } content: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(g.name).font(.system(size: 16, weight: .semibold))
+                            Text(g.name).font(.system(size: 17, weight: .semibold)).lineLimit(1)
                             HStack(spacing: 0) {
                                 Text("\(plural(g.records, "item", "items")) · \(size(g.bytes)) · ").foregroundStyle(Look.text2)
                                 Text(g.installed ? "Connected" : "Not connected, data kept").foregroundStyle(g.installed ? Look.ok : Look.warn)
@@ -75,47 +76,48 @@ struct AppsView: View {
                             let note = storageNote(g)
                             if !note.isEmpty { Text(note).font(.system(size: 13)).foregroundStyle(Look.text2) }
                         }
-                        Spacer()
+                    } trailing: {
                         Button { exportJSON(g) } label: { Ico("copy", size: 18) }.buttonStyle(IconButtonStyle()).uuobHint("Copy as JSON")
+                            .glyphEdge(.trailing, "copy", size: 18)
                     }
                     if !g.parts.isEmpty {
                         DisclosureGroup("In \(g.name)") {
                             ForEach(g.parts) { part in
                                 HStack {
                                     Text(part.name.string)
-                                    Text(part.here.bool ? plural(part.records.int, "item", "items") : "Not on this device").foregroundStyle(.secondary)
+                                    Text(part.here.bool ? plural(part.records.int, "item", "items") : "Not on this device").foregroundStyle(Look.text2)
                                     Spacer()
                                     if let note = sharedNote(part) { HStack(spacing: 4) { Ico("people", size: 14); Text(note) }.foregroundStyle(Look.text2) }
                                 }
                             }
                         }
                     }
-                    Trailing("Who can access it") {
+                    Trailing("Who can access it", alignment: .firstTextBaseline) {
                         VStack(alignment: .trailing, spacing: 4) {
-                            if g.access.isEmpty { Text("Nobody — only you, from this screen.").foregroundStyle(.secondary) }
+                            if g.access.isEmpty { Text("Nobody — only you, from this screen.").foregroundStyle(Look.text2) }
                             ForEach(g.access, id: \.client.string) { a in
                                 let owner = a.client.string == "app:\(g.id)"
                                 HStack(spacing: 6) {
                                     Text(a.client_name.string)
-                                    Text((a.access.string == "write" ? "Read & write" : "Read only") + (owner ? " · owner" : "")).foregroundStyle(.secondary)
+                                    Text((a.access.string == "write" ? "Read & write" : "Read only") + (owner ? " · owner" : "")).foregroundStyle(Look.text2)
                                     if !owner {
                                         Button { revoke(g, a) } label: { Ico("close", size: 16) }
-                                            .buttonStyle(IconButtonStyle()).uuobHint("Remove access")
+                                            .buttonStyle(IconButtonStyle()).uuobHint("Remove access").glyphEdge(.trailing, "close", size: 16)
                                     }
                                 }
                             }
                         }
                     }
                     if !g.copies.isEmpty {
-                        Trailing("On devices without UUOB") {
+                        Trailing("On devices without UUOB", alignment: .firstTextBaseline) {
                             VStack(alignment: .trailing, spacing: 4) {
                                 ForEach(g.copies, id: \.key) { copy in
                                     let device = copy.value.device.str ?? "Another device"
                                     HStack(spacing: 6) {
                                         Text(device)
-                                        Text("Connected \(copy.value.created_at.date.formatted(date: .abbreviated, time: .omitted))").foregroundStyle(.secondary)
+                                        Text("Connected \(copy.value.created_at.date.formatted(date: .abbreviated, time: .omitted))").foregroundStyle(Look.text2)
                                         Button { unlink(g, copy.key, device) } label: { Ico("close", size: 16) }
-                                            .buttonStyle(IconButtonStyle()).uuobHint("Disconnect \(g.name) on \(device)")
+                                            .buttonStyle(IconButtonStyle()).uuobHint("Disconnect \(g.name) on \(device)").glyphEdge(.trailing, "close", size: 16)
                                     }
                                 }
                             }
@@ -126,10 +128,11 @@ struct AppsView: View {
                         if g.installed {
                             Button("Disconnect \(g.name)…", role: .destructive) { disconnecting = g }.buttonStyle(UuobButton(.danger))
                         } else {
-                            Button("Delete Data…", role: .destructive) { wiping = g }.buttonStyle(UuobButton(.danger))
+                            Button("Delete data…", role: .destructive) { wiping = g }.buttonStyle(UuobButton(.danger))
                         }
                     }
                 }
+            .firstSection()
             }
         }
         .task(id: shell.tick) {
@@ -143,9 +146,9 @@ struct AppsView: View {
                        lead: "\(g.name) stops working with your network on all your devices. Keep its \(plural(g.records, "item", "items")) to connect it again later, or erase them from every device.") {
                 EmptyView()
             } buttons: {
+                Button("Keep the data") { disconnecting = nil; uninstall(g, delete: false) }.buttonStyle(UuobButton(.primary, large: true))
+                Button("Delete the data too", role: .destructive) { disconnecting = nil; uninstall(g, delete: true) }.buttonStyle(UuobButton(.danger, large: true))
                 Button("Cancel") { disconnecting = nil }.keyboardShortcut(.cancelAction)
-                Button("Keep the Data") { disconnecting = nil; uninstall(g, delete: false) }
-                Button("Delete the Data Too", role: .destructive) { disconnecting = nil; uninstall(g, delete: true) }.buttonStyle(UuobButton(.danger, large: true))
             }
         }
         .confirm("Delete all \(wiping?.name ?? "") data?", isPresented: Binding(get: { wiping != nil }, set: { if !$0 { wiping = nil } }),

@@ -1,12 +1,15 @@
 package app.uuob
 
+import app.uuob.kit.SheetTitle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -117,40 +120,43 @@ fun ShareSheet(shell: Shell, ask: JSONObject) {
           error != null -> Text(error!!, color = MaterialTheme.colorScheme.error)
           else -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) }
         }
-        UTonal(onClick = ::back, Modifier.fillMaxWidth().padding(top = 20.dp), large = true) { Text("Back") }
+        UTonal(onClick = ::back, Modifier.fillMaxWidth().padding(top = 18.dp), large = true) { Text("Back") }
       } else {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          AppTile(ask.optString("app"), 52.dp)
+        // The app's tile the size of every row tile (36), on the title's first line, 22 from the top and side.
+        Row(verticalAlignment = Alignment.Top) {
+          AppTile(ask.optString("app"), 36.dp)
           Column(Modifier.padding(start = 14.dp)) {
             SheetTitle("Share “${ask.optString("container_name")}”")
             Caption("From ${ask.optString("app_name")}. People you choose get this and nothing else.")
           }
         }
         Column(Modifier.padding(vertical = 16.dp)) {
-          shell.people.forEach { p ->
+          // P15: 12 above and below each person; the name on the avatar's line, the access choice under it on the
+          // text column (36 + 14); a hairline between rows from that column.
+          shell.people.forEachIndexed { i, p ->
             val level = p.objects("sharing").firstOrNull { it.optString("container") == container }?.optString("access") ?: "none"
-            Item(
-              colors = clearItem(),
-              leadingContent = { Avatar(p.optString("name"), 36.dp) },
-              headlineContent = { Text(p.optString("name")) },
-              supportingContent = {
+            if (i > 0) Line(Modifier.padding(start = 50.dp))
+            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.Top) {
+              Avatar(p.optString("name"))
+              Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                Box(Modifier.heightIn(min = 36.dp), contentAlignment = Alignment.CenterStart) {
+                  Text(p.optString("name"), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
                 Choice(LEVELS, level, Modifier.fillMaxWidth().padding(top = 8.dp)) { v ->
                   shell.act {
                     Core.call("share_with", params("container" to container, "person" to p.optString("id"), "access" to v.takeIf { it != "none" }))
                     shell.refresh()
                   }
                 }
-              },
-            )
-            Line()
+              }
+            }
           }
-          Item(
-            colors = clearItem(),
-            modifier = Modifier.padding(top = 4.dp).clickable(onClick = ::someoneNew),
-            leadingContent = { Ico("plus", null, tint = MaterialTheme.colorScheme.primary) },
-            headlineContent = { Text("Someone new…", color = MaterialTheme.colorScheme.primary) },
-            trailingContent = { Ico("chevron", null) },
-          )
+          if (shell.people.isNotEmpty()) Line(Modifier.padding(start = 50.dp))
+          Row(Modifier.fillMaxWidth().clickable(onClick = ::someoneNew).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) { Ico("plus", null, tint = app.uuob.kit.Tokens.accentText) }
+            Text("Someone new…", Modifier.weight(1f).padding(start = 14.dp), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = app.uuob.kit.Tokens.accentText)
+            RowChevron()
+          }
         }
         UButton(onClick = { done() }, Modifier.fillMaxWidth(), large = true) { Text("Done") }
       }

@@ -40,19 +40,13 @@ struct AccessView: View {
                 PlusButton(help: "Add an app, a person or an AI (⌘N or C)") { choosing = true }
             } content: {
                 Segmented([("all", "All"), ("app", "Apps"), ("person", "People"), ("ai", "AI")], selected: show, stretch: true) { show = $0 }
-                    .padding(.top, 14)
                 if rows.isEmpty {
                     EmptyState(icon: "shield", headline: "Nothing has access yet", action: ("Add", { choosing = true }))
                 } else {
                     Card {
                         ForEach(shown, id: \.key.string) { r in
                             NavigationLink(value: r.key.string) {
-                                HStack {
-                                    AccessRow(row: r)
-                                    Spacer()
-                                    Ico("chevron", size: 18).foregroundStyle(Look.text3)
-                                }
-                                .contentShape(Rectangle())
+                                AccessRow(row: r).contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                         }
@@ -108,7 +102,7 @@ private struct AccessRow: View {
     private var place: String? { row.kind.string != "person" && !row["where"].string.isEmpty ? row["where"].string : nil }
 
     var body: some View {
-        HStack(spacing: 12) {
+        TileRow {
             switch row.kind.string {
             case "app": AppTile(app: row.id, size: 36)
             case "person": Avatar(name: row.name.string, size: 36)
@@ -116,12 +110,11 @@ private struct AccessRow: View {
                 RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.purple)
                     .frame(width: 36, height: 36).overlay(Ico("ai", size: 20).foregroundStyle(.white))
             }
+        } content: {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(row.name.string).font(.system(size: 16, weight: .semibold)).lineLimit(1).layoutPriority(1)
-                    Text(badge).font(.system(size: 11, weight: .bold)).foregroundStyle(tint).padding(.horizontal, 7).padding(.vertical, 2)
-                        .background(tint.opacity(0.16), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                        .fixedSize()
+                    Text(row.name.string).font(.system(size: 17, weight: .semibold)).lineLimit(1).layoutPriority(1)
+                    Tag(badge, color: tint)
                     if let place, !compact {
                         Text(place).font(.system(size: 13)).foregroundStyle(Look.text3).lineLimit(1)
                     }
@@ -131,10 +124,11 @@ private struct AccessRow: View {
                 }
                 Text(row.summary.string).font(.system(size: 13)).foregroundStyle(Look.text2)
             }
+        } trailing: {
+            Ico("chevron", size: 18).foregroundStyle(Look.text3).glyphEdge(.trailing, "chevron", size: 18, frame: 18)
         }
-        .padding(.vertical, 2)
     }
 
-    private var badge: String { ["app": "APP", "person": "PERSON"][row.kind.string] ?? "AI" }
-    private var tint: Color { ["app": .blue, "person": .teal][row.kind.string] ?? .purple }
+    private var badge: String { ["app": "App", "person": "Person"][row.kind.string] ?? "AI" }
+    private var tint: String { ["app": "blue", "person": "teal"][row.kind.string] ?? "purple" }
 }

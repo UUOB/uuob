@@ -30,12 +30,14 @@ struct AiView: View {
         Page(title: clients.first?.value.name.string ?? "", back: { dismiss() }) {
             ForEach(clients, id: \.key) { client in
                 Card {
-                    HStack(spacing: 12) {
-                        RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.purple)
-                            .frame(width: 40, height: 40).overlay(Ico("ai", size: 20).foregroundStyle(.white))
+                    TileRow {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.purple)
+                            .frame(width: 36, height: 36).overlay(Ico("ai", size: 20).foregroundStyle(.white))
+                    } content: {
                         TwoLines(title: client.value.name.string, detail: "Connected \(client.value.created_at.date.formatted(date: .abbreviated, time: .omitted))")
-                        Spacer()
+                    } trailing: {
                         Button(role: .destructive) { removing = client } label: { Ico("trash", size: 18) }.buttonStyle(IconButtonStyle()).uuobHint("Disconnect")
+                            .glyphEdge(.trailing, "trash", size: 18)
                     }
                     ForEach(apps) { k in
                         Trailing {
@@ -46,10 +48,11 @@ struct AiView: View {
                                 }
                             }
                         } label: {
-                            Text(appName(k)).font(.system(size: 16, weight: .semibold))
+                            Text(appName(k)).font(.system(size: 17, weight: .semibold)).lineLimit(1)
                         }
                     }
                 }
+            .firstSection()
             }
         }
         .task(id: shell.tick) {

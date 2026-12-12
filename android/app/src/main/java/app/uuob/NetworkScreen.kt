@@ -1,5 +1,6 @@
 package app.uuob
 
+import app.uuob.kit.SheetTitle
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
@@ -145,8 +146,8 @@ fun NetworkScreen(shell: Shell, top: @Composable () -> Unit) {
           Item(
             colors = clearItem(),
             leadingContent = {
-              Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(app.uuob.kit.Tokens.surface2), contentAlignment = Alignment.Center) {
-                Ico(if (d.optString("platform") in setOf("android", "ios")) "phone" else "laptop", null, size = 24.dp, tint = Look.text2)
+              Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(app.uuob.kit.Tokens.surface2), contentAlignment = Alignment.Center) {
+                Ico(if (d.optString("platform") in setOf("android", "ios")) "phone" else "laptop", null, size = 20.dp, tint = Look.text2)
               }
             },
             headlineContent = {
@@ -168,10 +169,10 @@ fun NetworkScreen(shell: Shell, top: @Composable () -> Unit) {
               }
             },
             trailingContent = {
-              if (self) IconBtn(hint = "Rename", onClick = { sheet = DeviceSheet.Rename }) { Ico("edit", "Rename") }
+              if (self) app.uuob.kit.IconBtn("edit", { sheet = DeviceSheet.Rename }, edge = app.uuob.kit.Edge.End, description = "Rename")
               else Row(verticalAlignment = Alignment.CenterVertically) {
                 if (d in behind) UTonal(onClick = { ask(listOf(d)) }) { Text("Update") }
-                IconBtn(hint = "Remove from network", onClick = { sheet = DeviceSheet.Remove(d) }) { Ico("trash", "Remove from network") }
+                app.uuob.kit.IconBtn("trash", { sheet = DeviceSheet.Remove(d) }, edge = app.uuob.kit.Edge.End, description = "Remove from network")
               }
             },
           )
@@ -240,7 +241,7 @@ fun SettingsScreen(shell: Shell, top: @Composable () -> Unit) {
           leadingContent = { Avatar(me.ifBlank { "?" }, mine = true) },
           headlineContent = { Text(me.ifBlank { "No name yet" }) },
           supportingContent = { Text("The name people you link with see") },
-          trailingContent = { IconBtn(hint = "Change name", onClick = { naming = true }) { Ico("edit", "Change name") } },
+          trailingContent = { app.uuob.kit.IconBtn("edit", { naming = true }, edge = app.uuob.kit.Edge.End, description = "Change name") },
         )
       }
     }
@@ -257,7 +258,7 @@ fun SettingsScreen(shell: Shell, top: @Composable () -> Unit) {
           headlineContent = { Text("Look") },
           supportingContent = { Text("For UUOB and every app on this phone") },
         )
-        Choice(listOf("system" to "Auto", "light" to "Light", "dark" to "Dark", "oled" to "OLED"), app.uuob.kit.Appearance.choice, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) { a ->
+        Choice(listOf("system" to "Auto", "light" to "Light", "dark" to "Dark", "oled" to "OLED"), app.uuob.kit.Appearance.choice, Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 12.dp)) { a ->
           shell.act { Core.call("set_settings", params("appearance" to a)); shell.refresh() }
         }
         Line()
@@ -356,12 +357,12 @@ private fun AddDevice(onClose: () -> Unit) {
           SheetTitle("Add a device", center = true)
           Caption("On the other device, open UUOB, choose Join a network and enter this code.", Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 22.dp))
           CodeView(invite!!, "Waiting for your device…")
-          UTonal(onClick = ::close, Modifier.fillMaxWidth().padding(top = 20.dp), large = true) { Text("Cancel") }
+          UTonal(onClick = ::close, Modifier.fillMaxWidth().padding(top = 18.dp), large = true) { Text("Cancel") }
         }
         error != null -> {
           SheetTitle("Couldn’t create a code")
           Caption(error!!, Modifier.padding(top = 6.dp))
-          UTonal(onClick = ::close, Modifier.fillMaxWidth().padding(top = 20.dp)) { Text("Close") }
+          UTonal(onClick = ::close, Modifier.fillMaxWidth().padding(top = 18.dp), large = true) { Text("Close") }
         }
         else -> Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.Center) {
           CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -382,7 +383,7 @@ fun Success(title: String, text: String, onDone: () -> Unit) {
     Spacer(Modifier.height(16.dp))
     SheetTitle(title, center = true)
     Caption(text, Modifier.padding(top = 6.dp))
-    UButton(onClick = onDone, Modifier.fillMaxWidth().padding(top = 22.dp), large = true) { Text("Done") }
+    UButton(onClick = onDone, Modifier.fillMaxWidth().padding(top = 18.dp), large = true) { Text("Done") }
   }
 }
 
@@ -419,11 +420,9 @@ private fun JoinNetwork(shell: Shell, onClose: () -> Unit) {
       CodeField(code, { code = it }, ::join)
       error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 10.dp)) }
       Caption("Anything already on this device is kept and merged into the network.", Modifier.padding(top = 14.dp))
-      Row(Modifier.fillMaxWidth().padding(top = 22.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        UTonal(onClick = onClose, Modifier.weight(1f), large = true) { Text("Cancel") }
-        UButton(onClick = { join() }, Modifier.weight(1f), enabled = !busy && complete(code), large = true) {
-          Text(if (busy) "Linking…" else "Join", fontWeight = FontWeight.SemiBold)
-        }
+      app.uuob.kit.FormActions {
+        UTonal(onClick = onClose) { Text("Cancel") }
+        UButton(onClick = { join() }, enabled = !busy && complete(code)) { Text(if (busy) "Linking…" else "Join") }
       }
     }
   }

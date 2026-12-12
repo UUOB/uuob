@@ -119,7 +119,7 @@ pub struct Widgets {
     toasts: adw::ToastOverlay,
     banner: adw::Banner,
     update: gtk::Button,
-    pages: [adw::PreferencesPage; 3],
+    pages: [gtk::Box; 3],
     /// The sidebar's and the rail's buttons: the screen each opens, the button, its dot.
     navs: Vec<(&'static str, gtk::Button, gtk::Box)>,
     groups: Vec<(usize, adw::PreferencesGroup)>,
@@ -141,18 +141,21 @@ impl relm4::Component for App {
     fn init(_: (), root: Self::Root, sender: ComponentSender<Self>) -> ComponentParts<Self> {
         style();
         let stack = adw::ViewStack::new();
-        let pages: [adw::PreferencesPage; 3] = std::array::from_fn(|_| adw::PreferencesPage::new());
+        // Each page: the kit's page column (its margins, title and width), groups of rows in it.
+        let pages: [gtk::Box; 3] = std::array::from_fn(|_| gtk::Box::builder().orientation(gtk::Orientation::Vertical).css_classes(["uuob-page"]).build());
         for (page, (id, title, icon)) in pages.iter().zip([
             ("network", "Network", "network-workgroup-symbolic"),
             ("access", "Access", "security-high-symbolic"),
             ("settings", "Settings", "emblem-system-symbolic"),
         ]) {
-            stack.add_titled_with_icon(page, Some(id), title, icon);
+            let scroll = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).child(&uuob_kit_gtk::page_column(680, page)).build();
+            stack.add_titled_with_icon(&scroll, Some(id), title, icon);
         }
 
-        let header = adw::HeaderBar::new();
-        header.set_title_widget(Some(&gtk::Label::new(None)));
-        let update = gtk::Button::builder().css_classes(["suggested-action", "pill"]).visible(false).build();
+        // The window's buttons once, on the content's side (the sidebar has its own header bar, the kit's).
+        let header = adw::HeaderBar::builder().show_title(false).show_start_title_buttons(false).build();
+        // Update stays here, where it shows in a narrow window too; the kit's small pill.
+        let update = gtk::Button::builder().css_classes(["btn", "primary", "sm"]).valign(gtk::Align::Center).visible(false).build();
         update.connect_clicked({
             let sender = sender.clone();
             move |_| sender.input(Msg::InstallUpdate)
@@ -176,11 +179,11 @@ impl relm4::Component for App {
         // The sidebar every UUOB app has (the kit's): the pages with their
         // names, folding to a rail of icons below 600 wide or with its toggle.
         let mut navs = Vec::new();
-        let side = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(2).margin_top(14).margin_start(12).margin_end(12).vexpand(true).build();
-        let rail = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(6).margin_top(14).vexpand(true).build();
+        let side = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(2).vexpand(true).build();
+        let rail = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(6).vexpand(true).build();
         for (n, (id, title, glyph)) in [("network", "Network", "network"), ("access", "Access", "shield"), ("settings", "Settings", "settings")].into_iter().enumerate() {
             let dot = gtk::Box::builder().css_classes(["navdot"]).valign(gtk::Align::Center).visible(false).build();
-            let b = uuob_kit_gtk::sidebar_row(Some(&icon(glyph, 19)), title, Some(dot.upcast_ref()), false);
+            let b = uuob_kit_gtk::sidebar_row(Some(&icon(glyph, 20)), title, Some(dot.upcast_ref()), false);
             let mark = gtk::Overlay::builder().child(&icon(glyph, 20)).build();
             let rdot = gtk::Box::builder().css_classes(["navdot"]).halign(gtk::Align::End).valign(gtk::Align::Start).visible(false).build();
             mark.add_overlay(&rdot);
@@ -320,8 +323,8 @@ impl relm4::Component for App {
                 dialogs::changed(&e);
                 match kind.as_str() {
                     "container_changed" => return,
-                    "device_joined" => w.toasts.add_toast(adw::Toast::new(&format!("{} joined your network", e["name"].as_str().unwrap_or("A device")))),
-                    "removed_from_network" => w.toasts.add_toast(adw::Toast::new("This device was removed from the network")),
+                    "device_joined" => w.toasts.add_toast(uuob_kit_gtk::toast(&format!("{} joined your network", e["name"].as_str().unwrap_or("A device")))),
+                    "removed_from_network" => w.toasts.add_toast(uuob_kit_gtk::warning_toast("This device was removed from the network")),
                     // This window doesn't update itself: the device that asked is told how this one updates.
                     "update_requested" => {
                         relm4::spawn(async {
@@ -365,7 +368,7 @@ impl relm4::Component for App {
                 }
             }
             Msg::Act(method, params, toast) => sender.oneshot_command(async move { Cmd::Done(call(method, params).await.map(drop), toast) }),
-            Msg::Toast(text) => w.toasts.add_toast(adw::Toast::new(&text)),
+            Msg::Toast(text) => w.toasts.add_toast(uuob_kit_gtk::toast(&text)),
             Msg::Dialog(open) => dialogs::open(open, root, &sender, &self.data),
             Msg::InstallUpdate => {
                 w.update.set_sensitive(false);
@@ -395,8 +398,8 @@ impl relm4::Component for App {
             }
             Cmd::Done(result, toast) => {
                 match (result, toast) {
-                    (Err(e), _) => w.toasts.add_toast(adw::Toast::new(&e)),
-                    (Ok(()), Some(t)) => w.toasts.add_toast(adw::Toast::new(&t)),
+                    (Err(e), _) => w.toasts.add_toast(uuob_kit_gtk::warning_toast(&e)),
+                    (Ok(()), Some(t)) => w.toasts.add_toast(uuob_kit_gtk::toast(&t)),
                     _ => {}
                 }
                 sender.input(Msg::Reload);
@@ -411,7 +414,7 @@ impl relm4::Component for App {
             Cmd::UpdateFailed(e) => {
                 w.update.set_sensitive(true);
                 w.update.set_label("Try again");
-                w.toasts.add_toast(adw::Toast::new(&e));
+                w.toasts.add_toast(uuob_kit_gtk::toast(&e));
             }
         }
     }
@@ -453,7 +456,7 @@ impl App {
             w.pages[page].remove(&group);
         }
         let mut add = |page: usize, group: adw::PreferencesGroup| {
-            w.pages[page].add(&group);
+            w.pages[page].append(&group);
             w.groups.push((page, group));
         };
         for g in pages::network(&self.data, self.picked.as_deref(), sender) {
@@ -493,9 +496,10 @@ impl App {
 mod pages;
 
 /// How wide the graph is drawn in a window this wide: less the sidebar (240,
-/// or the 64 rail below 600) and the page's sides; pages are at most about 600 wide.
+/// or the 64 rail below 600) and the page column's sides (28, or 16 below 600);
+/// pages are at most 680 wide.
 fn graph_width(window: i32) -> f64 {
-    (window as f64 - 48.0 - if window >= 600 { 240.0 } else { 64.0 }).clamp(300.0, 600.0)
+    (window as f64 - if window >= uuob_kit_gtk::NARROW { 2.0 * 28.0 + 240.0 } else { 2.0 * 16.0 + 64.0 }).clamp(300.0, 680.0)
 }
 
 fn main() {

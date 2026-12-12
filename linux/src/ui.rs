@@ -1,7 +1,7 @@
 //! Small pieces the pages and dialogs share.
 
 use relm4::adw::prelude::*;
-use relm4::{gtk, gtk::glib};
+use relm4::{adw, gtk, gtk::glib};
 use serde_json::Value;
 
 /// A JSON field as text ("" when missing).
@@ -44,6 +44,36 @@ pub fn avatar(name: &str, size: i32) -> gtk::Widget {
 fn tile(text: &str, color: &str, size: i32) -> gtk::Widget {
     let label = gtk::Label::builder().label(text).css_classes(["tile", color]).width_request(size).height_request(size).valign(gtk::Align::Center).halign(gtk::Align::Center).build();
     label.upcast()
+}
+
+/// The one size of a row's leading tile, avatar or app tile (36).
+pub const TILE: i32 = 36;
+
+/// A row's name: one line, "…" when it is too long.
+pub fn row_title(text: &str) -> gtk::Label {
+    gtk::Label::builder().label(text).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["row-title"]).build()
+}
+
+/// A row with a leading tile (`TILE`), as every list in UUOB has them: the
+/// tile 18 from the card's left, top and bottom; `title` (a `row_title`, or
+/// one with a badge) and `subtitle` beside it, centred on the tile, or from
+/// the top with it when they wrap taller; the returned box takes the
+/// trailing buttons, the last one's glyph 18 from the right.
+pub fn tile_row(tile: &impl IsA<gtk::Widget>, title: &impl IsA<gtk::Widget>, subtitle: &str) -> (adw::PreferencesRow, gtk::Box) {
+    let line = gtk::Box::builder().spacing(12).build();
+    tile.set_valign(gtk::Align::Start);
+    line.append(tile);
+    let text = gtk::Box::builder().orientation(gtk::Orientation::Vertical).valign(gtk::Align::Center).hexpand(true).build();
+    text.append(title);
+    if !subtitle.is_empty() {
+        text.append(&gtk::Label::builder().label(subtitle).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["row-sub"]).build());
+    }
+    line.append(&text);
+    let end = gtk::Box::builder().spacing(6).valign(gtk::Align::Center).build();
+    line.append(&end);
+    // A preferences row, so a group puts it on its card with the others.
+    let row = adw::PreferencesRow::builder().child(&line).activatable(false).css_classes(["tile-row"]).build();
+    (row, end)
 }
 
 pub fn initial(name: &str) -> String {
@@ -100,10 +130,22 @@ pub fn style() {
 
 /// In the kit's colours (light and dark follow the theme).
 const CSS: &str = r#"
-window, .background, preferencespage, preferencespage > scrolledwindow, viewstack { background: @window_bg_color; color: @window_fg_color; }
-headerbar { background: @window_bg_color; box-shadow: none; border: none; }
+window, .background, viewstack { background: @window_bg_color; color: @window_fg_color; }
+/* the kit's palette already paints header bars like the window; a background here would cover the sidebar's */
+headerbar { box-shadow: none; border: none; }
 .lead { font-size: 17px; color: @uuob_text2; }
-preferencesgroup .heading, .section-label { font-size: 12px; font-weight: 600; color: @uuob_text3; letter-spacing: 0.5px; }
+
+/* a page (the kit's page column): groups 28 apart, none over the first and under the title */
+.uuob-page > preferencesgroup { margin-top: 28px; }
+.uuob-page > preferencesgroup:first-child, .uuob-page > preferencesgroup.page-head { margin-top: 0; }
+/* the first content sits the toolbar's 18 under the title (the kit's `page-toolbar`), not 28 more */
+.uuob-page > preferencesgroup.page-head + preferencesgroup { margin-top: 0; }
+/* a group's label 8 above its card */
+/* (Adwaita gives a one-line header 34 of height and the group 6 between its parts) */
+.uuob-page preferencesgroup > box { border-spacing: 0; }
+.uuob-page preferencesgroup > box > box.header, .uuob-page preferencesgroup > box > box.header.single-line { min-height: 0; margin-bottom: 8px; }
+/* a group's title: the kit's section label */
+preferencesgroup .heading { font-size: 13px; font-weight: 600; color: @uuob_text3; letter-spacing: 0.5px; }
 preferencesgroup .description { font-size: 13px; color: @uuob_text2; }
 
 /* groups of rows: a hairline edge, 18 point corners, a line between rows */
@@ -111,24 +153,23 @@ list.boxed-list, .boxed-list { background: @card_bg_color; border-radius: 18px; 
 .boxed-list > row { min-height: 56px; padding: 4px 6px; border-bottom: 1px solid @uuob_line; background: transparent; }
 .boxed-list > row:last-child { border-bottom: none; }
 .boxed-list > row:hover { background: alpha(@window_fg_color, 0.045); }
-row .title { font-size: 16px; font-weight: 600; }
-row .subtitle { font-size: 13px; color: @uuob_text2; }
-.tag { font-size: 12px; font-weight: 600; color: @accent_color; background: alpha(@accent_color, 0.16); padding: 2px 8px; border-radius: 999px; }
+/* a row's name 17 semibold, its grey line 13 regular (the label, not Adwaita's title box, which holds both) */
+row label.title { font-size: 17px; font-weight: 600; }
+row label.subtitle { font-size: 13px; font-weight: 400; color: @uuob_text2; }
+/* a row with a leading tile (`tile_row`): the 36 tile 18 from the left, top and bottom, so one or two lines make 72 */
+.boxed-list > row.tile-row { padding: 18px; min-height: 0; }
+/* tile rows straight on a sheet (the share sheet): on the sheet's 22 line, dividers between */
+.sheet-list > row.tile-row { padding: 12px 0; min-height: 0; background: none; }
+.sheet-list > row.tile-row + row.tile-row { border-top: 1px solid @uuob_line; }
+.sheet-list > row.tile-row:focus-visible { outline-offset: 2px; border-radius: 10px; }
+.tile-row .row-title { font-size: 17px; font-weight: 600; }
+.tile-row .row-sub { font-size: 13px; color: @uuob_text2; }
+.tile-row .row-where { font-size: 13px; color: @uuob_text2; }
 
-/* UUOB's own buttons on its pages: pills (the kit's have their own classes) */
-preferencespage button:not(.icon-btn):not(.btn):not(.plus-btn):not(.node):not(.toggle) { border-radius: 999px; min-height: 40px; padding: 0 18px; font-weight: 600; background: @uuob_surface2; color: @window_fg_color; box-shadow: none; border: none; }
-preferencespage button.suggested-action { background: @accent_bg_color; color: white; }
-preferencespage button.destructive-action { background: alpha(@destructive_color, 0.14); color: @destructive_color; }
-preferencespage button.flat:not(.node) { background: transparent; color: @accent_color; }
-preferencespage button.flat.image-button { min-width: 36px; min-height: 36px; padding: 0; color: @uuob_text2; }
-preferencespage button.pill { min-height: 50px; padding: 0 26px; font-size: 17px; }
-headerbar button { background: transparent; min-height: 32px; min-width: 32px; padding: 0 8px; color: @uuob_text2; box-shadow: none; }
-headerbar button.suggested-action { background: @accent_bg_color; color: white; padding: 0 14px; border-radius: 999px; }
+/* the header bar's menu button, quiet (Update is the kit's pill); its size is the kit's (24, in a 28 header bar):
+   a min-height here would win over the kit's (app CSS loads later); 32 made the header bar 32 and the page 4 lower than in the other apps */
+headerbar button:not(.btn) { background: transparent; padding: 0 8px; color: @uuob_text2; box-shadow: none; }
 
-/* the switch: 51 by 31, green when on */
-switch { min-width: 51px; min-height: 31px; border-radius: 999px; padding: 2px; background: alpha(@window_fg_color, 0.14); border: none; }
-switch:checked { background: @success_color; }
-switch slider { min-width: 27px; min-height: 27px; border-radius: 999px; background: white; box-shadow: 0 2px 5px rgba(0,0,0,0.3); margin: 0; }
 banner > revealer > widget { background: alpha(@destructive_color, 0.14); color: @destructive_color; }
 
 /* a segmented control across the page: segments share the width, with little padding so it fits a narrow window */
@@ -147,7 +188,7 @@ banner > revealer > widget { background: alpha(@destructive_color, 0.14); color:
 .tile.teal { background: #40c8e0; } .tile.indigo { background: #5e5ce6; }
 .face { border-radius: 999px; color: white; font-weight: 600; background-image: linear-gradient(140deg, #30c48d, #2a9df4); }
 .face.mine { background-image: none; background: @accent_color; }
-.devtile { border-radius: 12px; background: @uuob_surface2; color: @uuob_text2; }
+.devtile { border-radius: 10px; background: @uuob_surface2; color: @uuob_text2; }
 .qr { border-radius: 16px; padding: 12px; background: white; border: none; }
 .word { border-radius: 10px; padding: 8px 12px; font-size: 1.4em; font-weight: 700; background: @uuob_surface2; }
 .word.number { background: alpha(@accent_color, 0.16); color: @accent_color; }

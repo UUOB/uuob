@@ -76,16 +76,7 @@ struct ContentView: View {
         // The shared keys: the palette (⌘K), the list (⌘?), C to add, ? (the kit's).
         .uuobKeys(UuobCommands.uuob(shell))
         .overlay(alignment: .bottom) {
-            if let t = shell.toast {
-                // UUOB's toast: a small pill.
-                Text(t).font(.system(size: 15, weight: .medium)).foregroundStyle(Look.text)
-                    .padding(.horizontal, 20).padding(.vertical, 12)
-                    .background(Look.elevated, in: Capsule())
-                    .overlay(Capsule().strokeBorder(Look.lineStrong))
-                    .shadow(color: .black.opacity(0.4), radius: 14, y: 8)
-                    .padding(.bottom, 28)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
+            if let t = shell.toast { Toast(text: t) }
         }
         .animation(.spring(duration: 0.3), value: shell.toast)
         .sheet(item: Binding(get: { modal }, set: { _ in })) { m in
@@ -112,7 +103,8 @@ private struct UpdatePill: View {
         if let v = shell.update {
             VStack(spacing: 6) {
                 Button(shell.updating ? "Updating…" : shell.updateError != nil ? "Try again" : "Update to \(v)") { shell.installUpdate() }
-                    .buttonStyle(Pill()).disabled(shell.updating)
+                    .buttonStyle(UuobButton(.primary)).fixedSize().shadow(color: .black.opacity(0.3), radius: 12, y: 6)
+                    .disabled(shell.updating)
                     .uuobHint("Installs UUOB \(v) and restarts it")
                 if let e = shell.updateError {
                     Text(e).font(.system(size: 13)).foregroundStyle(Look.danger).multilineTextAlignment(.center)
@@ -124,22 +116,6 @@ private struct UpdatePill: View {
             }
             .frame(maxWidth: 420)
             .padding(.top, 10)
-        }
-    }
-
-    /// 34 points high, on one line, blue with a shadow.
-    struct Pill: ButtonStyle {
-        @Environment(\.isEnabled) private var enabled
-        func makeBody(configuration: Configuration) -> some View {
-            configuration.label
-                .font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
-                .lineLimit(1).fixedSize()
-                .padding(.horizontal, 16).frame(height: 34)
-                .background(Look.accent.opacity(configuration.isPressed ? 0.85 : 1), in: Capsule())
-                .shadow(color: .black.opacity(0.3), radius: 12, y: 6)
-                .scaleEffect(configuration.isPressed ? 0.97 : 1)
-                .opacity(enabled ? 1 : 0.7)
-                .contentShape(Capsule())
         }
     }
 }
@@ -163,13 +139,12 @@ private struct SideList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach(Screen.allCases) { s in
-                SidebarRow(title: s.rawValue, selected: (shell.screen ?? .network) == s, leading: { Ico(s.icon, size: 19) }, trailing: {
+                SidebarRow(title: s.rawValue, selected: (shell.screen ?? .network) == s, leading: { Ico(s.icon, size: 20) }, trailing: {
                     if let dot = screenDot(shell, s) { Circle().fill(dot).frame(width: 8, height: 8) }
                 }) { shell.screen = s; closePeek() }
                 .uuobHint("\(s.rawValue) (⌘\(s.number))")
             }
         }
-        .padding(.horizontal, 12).padding(.top, 52)
         .frame(maxHeight: .infinity, alignment: .top)
     }
 }
@@ -190,22 +165,11 @@ private struct RailList: View {
                 }) { shell.screen = s }
             }
         }
-        .padding(.top, 52)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }
 
 // MARK: - Shared pieces
-
-/// The line under a screen's title.
-struct Lead: View {
-    let text: String
-    init(_ text: String) { self.text = text }
-    var body: some View {
-        Text(text).font(.body).foregroundStyle(.secondary).textCase(nil)
-            .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 6)
-    }
-}
 
 /// Online or offline.
 struct Dot: View {
@@ -252,7 +216,7 @@ struct TwoLines: View {
     let detail: String
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.system(size: 16, weight: .semibold))
+            Text(title).font(.system(size: 17, weight: .semibold)).lineLimit(1)
             Text(detail).font(.system(size: 13)).foregroundStyle(Look.text2).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -284,14 +248,27 @@ struct CodeView: View {
     let waiting: String
     var qr = true
 
+    private var parts: [String] { invite.code.string.split(separator: "-").map(String.init) }
+
+    private func codeLine(_ words: [String], offset: Int = 0) -> some View {
+        HStack(spacing: 8) {
+            ForEach(Array(words.enumerated()), id: \.offset) { i, part in
+                Text(part).font(.system(size: 22, weight: .semibold, design: .rounded)).lineLimit(1).fixedSize()
+                    .padding(.horizontal, 12).frame(minHeight: 46)
+                    .background(i + offset == 0 ? Look.accentSoft : Look.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .foregroundStyle(i + offset == 0 ? Look.accentText : Look.text)
+            }
+        }
+    }
+
     var body: some View {
         VStack(spacing: 18) {
-            HStack(spacing: 8) {
-                ForEach(Array(invite.code.string.split(separator: "-").enumerated()), id: \.offset) { i, part in
-                    Text(part).font(.system(size: 22, weight: .semibold, design: .rounded))
-                        .padding(.horizontal, 12).padding(.vertical, 9)
-                        .background(i == 0 ? Color.accentColor.opacity(0.16) : Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        .foregroundStyle(i == 0 ? Color.accentColor : Color.primary)
+            // Whole words, one height; a narrow sheet takes them two to a line.
+            ViewThatFits(in: .horizontal) {
+                codeLine(parts)
+                VStack(spacing: 8) {
+                    codeLine(Array(parts.prefix((parts.count + 1) / 2)), offset: 0)
+                    codeLine(Array(parts.dropFirst((parts.count + 1) / 2)), offset: (parts.count + 1) / 2)
                 }
             }
             .textSelection(.enabled)

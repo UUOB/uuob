@@ -103,10 +103,18 @@ fn enter_code(root: &adw::ApplicationWindow, title: &str, lead: &str, note: &str
     let entry = gtk::Entry::builder().placeholder_text("e.g. 42 amber river falcon").css_classes(["field"]).build();
     body.append(&entry);
     body.append(&gtk::Label::builder().label(note).xalign(0.0).wrap(true).css_classes(["caption-web"]).build());
-    let row = gtk::Box::builder().halign(gtk::Align::End).margin_top(4).build();
     let go = uuob_kit_gtk::btn(action, None, &["primary"]);
     go.set_sensitive(false);
-    row.append(&go);
+    let cancel = uuob_kit_gtk::btn("Cancel", None, &[]);
+    {
+        let d = d.clone();
+        cancel.connect_clicked(move |_| {
+            d.close();
+        });
+    }
+    let row = uuob_kit_gtk::sheet_actions(None, Some(&cancel), &go);
+    // 18 above in all: the body's 14 and 4.
+    row.set_margin_top(4);
     body.append(&row);
     entry.connect_changed({
         let go = go.clone();
@@ -143,7 +151,10 @@ fn sheet(root: &adw::ApplicationWindow, title: &str) -> (adw::Dialog, gtk::Box) 
     let (d, body) = uuob_kit_gtk::detail_sheet(title, &[]);
     body.set_spacing(18);
     body.set_margin_top(6);
-    d.present(Some(root));
+    // Shown once the caller has put its first lines in: presented empty, the
+    // sheet kept the height of its title and cut off what came after.
+    let (d2, root) = (d.clone(), root.clone());
+    glib::idle_add_local_once(move || d2.present(Some(&root)));
     (d, body)
 }
 
@@ -187,6 +198,7 @@ fn show_code(body: &gtk::Box, invite: &Value, waiting: &str, with_qr: bool) {
         left.set_label(&format!("{waiting} Code expires in {}:{:02}", secs / 60, secs % 60));
     };
     tick();
+    regrow(body);
     let row = row.downgrade();
     glib::timeout_add_seconds_local(1, move || {
         if row.upgrade().and_then(|r| r.root()).is_none() {
@@ -211,6 +223,19 @@ fn success(body: &gtk::Box, dialog: &adw::Dialog, title: &str, description: &str
         dialog.close();
     });
     body.append(&done);
+    regrow(body);
+}
+
+/// A sheet whose lines changed after it showed is measured again: an
+/// `adw::Dialog` keeps the height it first had (its `content-height`), and
+/// would cut off the rest. Its new height is what its content needs at its width.
+fn regrow(body: &gtk::Box) {
+    if let Some(d) = body.ancestor(adw::Dialog::static_type()).and_downcast::<adw::Dialog>() {
+        if let Some(child) = d.child() {
+            let (_, natural, _, _) = child.measure(gtk::Orientation::Vertical, d.content_width());
+            d.set_content_height(natural);
+        }
+    }
 }
 
 fn copy_text(t: &str) {
@@ -328,7 +353,7 @@ pub fn open(what: Open, root: &adw::ApplicationWindow, sender: &Sender, data: &D
                     move || act("uninstall_app", json!({ "id": id, "delete_data": true }), Some(format!("{name} data deleted on all devices"))));
             }
             let body = format!("{name} stops working with your network on all your devices. Keep its {} to connect it again later, or erase them from every device.", plural(records, "item", "items"));
-            ask_sheet(root, &format!("Disconnect {name}?"), &body, &[("Keep Data", &[], "keep"), ("Delete Data", &["danger"], "delete")], true, move |r| match r {
+            ask_sheet(root, &format!("Disconnect {name}?"), &body, &[("Keep data", &[], "keep"), ("Delete data", &["danger"], "delete")], true, move |r| match r {
                 "keep" => act("uninstall_app", json!({ "id": id, "delete_data": false }), Some(format!("{name} was disconnected; its data is kept"))),
                 "delete" => act("uninstall_app", json!({ "id": id, "delete_data": true }), Some(format!("{name} was disconnected and its data deleted"))),
                 _ => {}
@@ -336,7 +361,7 @@ pub fn open(what: Open, root: &adw::ApplicationWindow, sender: &Sender, data: &D
         }
         Open::ConnectAi => {
             let (root2, url) = (root.clone(), data.mcp_url.clone());
-            edit_text(root, "Name, e.g. Claude on my laptop", "", "An AI. It starts with no access.", true, move |name| {
+            edit_text(root, "Name", "", "An AI, e.g. Claude on my laptop. It starts with no access.", true, move |name| {
                 let (sender, root, url) = (sender.clone(), root2.clone(), url.clone());
                 relm4::spawn_local(async move {
                     match call("create_client", json!({ "name": name })).await {
@@ -359,7 +384,7 @@ pub fn open(what: Open, root: &adw::ApplicationWindow, sender: &Sender, data: &D
                 (format!("“{}” wants to {what} your {} data", s(&a, "app_name"), s(&a, "container_name")), "You can change this any time in Access.".to_string())
             };
             let (id, name) = (s(&a, "id").to_string(), s(&a, "name").to_string());
-            ask_sheet(root, &heading, &body, &[("Don’t Allow", &[], "deny"), ("Allow", &["primary"], "allow")], false, move |r| {
+            ask_sheet(root, &heading, &body, &[("Allow", &["primary"], "allow"), ("Don’t allow", &[], "deny")], false, move |r| {
                 let allow = r == "allow";
                 act("answer", json!({ "id": id, "allow": allow }), (allow && connect).then(|| format!("{name} is connected")));
             });
@@ -369,7 +394,7 @@ pub fn open(what: Open, root: &adw::ApplicationWindow, sender: &Sender, data: &D
             let (c, toast) = (s(&o, "container").to_string(), format!("“{}” was added to {}", s(&o, "name"), s(&o, "app_name")));
             ask_sheet(root, &format!("{} shared “{}” with you", s(&p, "name"), s(&o, "name")), &format!("It will appear in {} on all your devices. {can}", s(&o, "app_name")),
                 // Closing it (Esc) is Later.
-                &[("Decline", &[], "decline"), ("Accept", &["primary"], "accept")], false, move |r| match r {
+                &[("Accept", &["primary"], "accept"), ("Decline", &[], "decline")], false, move |r| match r {
                 "accept" => act("accept_share", json!({ "container": c }), Some(toast.clone())),
                 "decline" => act("delete_container", json!({ "id": c }), None),
                 _ => {}
@@ -413,6 +438,7 @@ fn code_sheet(root: &adw::ApplicationWindow, sender: Sender, title: &str, lead: 
             Err(e) => {
                 clear(&body);
                 body.append(&lead_text(&format!("Couldn’t create a code. {e}")));
+                regrow(&body);
             }
             Ok(invite) => {
                 *code.borrow_mut() = Some(s(&invite, "code").to_string());
@@ -505,23 +531,32 @@ fn share_sheet(root: &adw::ApplicationWindow, sender: Sender, ask: Value, data: 
                 let people = call("people", Value::Null).await.unwrap_or_default();
                 clear(&body);
                 body.append(&lead_text(&lead));
-                let group = adw::PreferencesGroup::new();
+                // P15: the rows on the sheet's own 22 line (no card), dividers between them.
+                let group = gtk::Box::builder().orientation(gtk::Orientation::Vertical).css_classes(["sheet-list"]).build();
                 for p in people.as_array().into_iter().flatten() {
                     let level = p["sharing"].as_array().into_iter().flatten().find(|x| s(x, "container") == container).map(|x| s(x, "access")).unwrap_or("none").to_string();
-                    let row = adw::ActionRow::builder().title(s(p, "name")).build();
-                    row.add_prefix(&avatar(s(p, "name"), 32));
+                    // The name on its own line, the choice under it: side by side
+                    // in a sheet the choice leaves the name no room.
+                    let who = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(8).build();
+                    who.append(&row_title(s(p, "name")));
+                    let (row, _) = tile_row(&avatar(s(p, "name"), TILE), &who, "");
+                    row.set_focusable(false);
                     let (c, pid, sender) = (container.clone(), s(p, "id").to_string(), sender.clone());
-                    row.add_suffix(&choice(&[("none", "No access"), ("read", "Can view"), ("write", "Can edit")], &level, move |v| {
+                    let pick = choice(&[("none", "No access"), ("read", "Can view"), ("write", "Can edit")], &level, move |v| {
                         let access = if v == "none" { Value::Null } else { Value::String(v) };
                         sender.input(Msg::Act("share_with", json!({ "container": c, "person": pid, "access": access }), None));
-                    }));
-                    group.add(&row);
+                    });
+                    pick.set_halign(gtk::Align::Start);
+                    who.append(&pick);
+                    group.append(&row);
                 }
-                let new = adw::ActionRow::builder().title("Someone new…").activatable(true).build();
-                new.add_prefix(&icon("plus", 20));
-                new.add_suffix(&icon("chevron", 18));
+                let plus = gtk::Box::builder().css_classes(["devtile"]).width_request(TILE).height_request(TILE).homogeneous(true).build();
+                plus.append(&icon("plus", 20));
+                let (new, end) = tile_row(&plus, &row_title("Someone new…"), "");
+                end.append(&icon("chevron", 18));
+                // A click, or Enter / Space when it has the keyboard focus.
                 let (body2, c2, list3, invite2) = (body.downgrade(), container.clone(), list2.clone(), invite.clone());
-                new.connect_activated(move |_| {
+                let open = std::rc::Rc::new(move || {
                     if me.is_empty() {
                         sender.input(Msg::Toast("First set your name in People.".into()));
                         return;
@@ -530,8 +565,24 @@ fn share_sheet(root: &adw::ApplicationWindow, sender: Sender, ask: Value, data: 
                         someone_new(&b, &c2, "write", list3.clone(), invite2.clone());
                     }
                 });
-                group.add(&new);
+                new.set_focusable(true);
+                let click = gtk::GestureClick::new();
+                let o = open.clone();
+                click.connect_released(move |_, _, _, _| o());
+                new.add_controller(click);
+                let keys = gtk::EventControllerKey::new();
+                keys.connect_key_pressed(move |_, key, _, _| {
+                    if matches!(key, gtk::gdk::Key::Return | gtk::gdk::Key::KP_Enter | gtk::gdk::Key::space) {
+                        open();
+                        glib::Propagation::Stop
+                    } else {
+                        glib::Propagation::Proceed
+                    }
+                });
+                new.add_controller(keys);
+                group.append(&new);
                 body.append(&group);
+                regrow(&body);
                 let _ = &root;
             });
         }
@@ -547,11 +598,13 @@ fn someone_new(body: &gtk::Box, container: &str, access: &str, list: Rc<RefCell<
     clear(body);
     body.append(&lead_text("They choose Access → Add → A person: enter their code, and type this."));
     let (b2, c2, l2, i2) = (body.downgrade(), container.to_string(), list.clone(), invite.clone());
-    body.append(&choice(&[("read", "Can view"), ("write", "Can edit")], access, move |v| {
+    let pick = choice(&[("read", "Can view"), ("write", "Can edit")], access, move |v| {
         if let Some(b) = b2.upgrade() {
             someone_new(&b, &c2, &v, l2.clone(), i2.clone());
         }
-    }));
+    });
+    pick.set_halign(gtk::Align::Start);
+    body.append(&pick);
     body.append(&spinner("Creating a code…"));
     let back = uuob_kit_gtk::btn("Back", None, &[]);
     back.set_halign(gtk::Align::Center);

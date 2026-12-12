@@ -37,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -70,6 +71,7 @@ fun Graph(shell: Shell, devices: List<JSONObject>) {
   var picked by remember { mutableStateOf<JSONObject?>(null) }
   BoxWithConstraints(Modifier.fillMaxWidth()) {
     val width = maxWidth.value
+    val area = maxWidth
     // The system's text size: larger labels get more room.
     val text = LocalDensity.current.fontScale
     var graph by remember { mutableStateOf<JSONObject?>(null) }
@@ -87,7 +89,7 @@ fun Graph(shell: Shell, devices: List<JSONObject>) {
         border = cardEdge,
       ) {
         Box(Modifier.fillMaxWidth().height(g.optDouble("height").dp)) {
-          val strong = MaterialTheme.colorScheme.outline
+          val strong = app.uuob.kit.Tokens.stroke
           val soft = MaterialTheme.colorScheme.outlineVariant
           Canvas(Modifier.fillMaxWidth().height(g.optDouble("height").dp)) {
             for (l in g.objects("lines")) {
@@ -103,7 +105,7 @@ fun Graph(shell: Shell, devices: List<JSONObject>) {
           }
           val labelWidth = g.optDouble("label_width", 100.0).dp
           for (n in nodes) {
-            GraphNode(n, labelWidth, selected = n.optString("id") == shown?.optString("id")) {
+            GraphNode(n, labelWidth, area, selected = n.optString("id") == shown?.optString("id")) {
               when (n.optString("kind")) {
                 "bubble" -> setOpen(open + n.optString("group"))
                 "fold" -> setOpen(open - n.optString("group"))
@@ -117,7 +119,7 @@ fun Graph(shell: Shell, devices: List<JSONObject>) {
         Section {
           Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp)) {
             if (about.optString("kind").isNotEmpty()) {
-              Text(about.optString("kind").uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+              Text(about.optString("kind").uppercase(), style = MaterialTheme.typography.labelMedium, color = app.uuob.kit.Tokens.accentText)
             }
             Text(about.optString("title"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 2.dp))
             if (about.optString("detail").isNotEmpty()) Caption(about.optString("detail"), Modifier.padding(top = 4.dp))
@@ -130,7 +132,7 @@ fun Graph(shell: Shell, devices: List<JSONObject>) {
 
 /** One node: its shape centred on (x, y), its name underneath. */
 @Composable
-private fun GraphNode(n: JSONObject, labelWidth: androidx.compose.ui.unit.Dp, selected: Boolean, onClick: () -> Unit) {
+private fun GraphNode(n: JSONObject, labelWidth: androidx.compose.ui.unit.Dp, area: androidx.compose.ui.unit.Dp, selected: Boolean, onClick: () -> Unit) {
   val size = n.optDouble("size").dp
   val x = n.optDouble("x").dp
   val y = n.optDouble("y").dp
@@ -160,8 +162,8 @@ private fun GraphNode(n: JSONObject, labelWidth: androidx.compose.ui.unit.Dp, se
       else -> MaterialTheme.colorScheme.onSurface
     },
     border = ring ?: when {
-      kind == "bubble" -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
-      n.optBoolean("dotted") -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+      kind == "bubble" -> BorderStroke(1.5.dp, app.uuob.kit.Tokens.stroke)
+      n.optBoolean("dotted") -> BorderStroke(1.5.dp, app.uuob.kit.Tokens.stroke)
       else -> null
     },
     modifier = Modifier.offset(x - size / 2, y - size / 2).size(size).semantics { contentDescription = what },
@@ -186,9 +188,16 @@ private fun GraphNode(n: JSONObject, labelWidth: androidx.compose.ui.unit.Dp, se
   }
   if (kind != "fold") {
     val self = n.optBoolean("self")
+    // Centred under its node, but kept inside the card (8 from its sides): the words themselves move, only
+    // as far as they must. On a patch of the card's colour, so a line passing behind does not run through them.
     Text(
       n.optString("label"),
-      Modifier.offset(x - labelWidth / 2, y + size / 2 + 4.dp).requiredWidth(labelWidth),
+      Modifier.offset(y = y + size / 2 + 4.dp).layout { m, c ->
+        val p = m.measure(androidx.compose.ui.unit.Constraints(maxWidth = labelWidth.roundToPx()))
+        val edge = 8.dp.roundToPx()
+        val left = (x.roundToPx() - p.width / 2).coerceIn(edge, maxOf(edge, area.roundToPx() - edge - p.width))
+        layout(p.width, p.height) { p.place(left, 0) }
+      }.background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(4.dp)).padding(horizontal = 3.dp),
       style = MaterialTheme.typography.labelSmall,
       fontWeight = if (self) FontWeight.SemiBold else FontWeight.Normal,
       color = if (self) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,

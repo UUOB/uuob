@@ -61,7 +61,7 @@ struct GraphView: View {
             if let about = shown?.about {
                 VStack(alignment: .leading, spacing: 4) {
                     if !about.kind.string.isEmpty {
-                        Text(about.kind.string.uppercased()).font(.system(size: 12, weight: .bold)).foregroundStyle(Look.accent)
+                        Text(about.kind.string.uppercased()).font(.system(size: 12, weight: .bold)).foregroundStyle(Look.accentText)
                     }
                     Text(about.title.string).font(.system(size: 20, weight: .semibold))
                     if !about.detail.string.isEmpty { Text(about.detail.string).font(.system(size: 15)).foregroundStyle(Look.text2) }

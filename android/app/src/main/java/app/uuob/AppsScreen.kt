@@ -1,5 +1,9 @@
 package app.uuob
 
+import app.uuob.kit.ConfirmActions
+import androidx.compose.foundation.clickable
+import app.uuob.kit.SheetTitle
+import app.uuob.kit.SectionLabel
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -109,15 +113,12 @@ fun AppsScreen(shell: Shell, top: @Composable () -> Unit, only: String, onBack: 
   Page(groups.firstOrNull()?.name ?: "", "", top, onBack) {
     groups.forEach { g ->
       block(g.id) {
-        Card(
-          Modifier.fillMaxWidth().padding(top = 20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-          shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        ) {
-          Column(Modifier.padding(vertical = 8.dp)) {
+        app.uuob.kit.WebCard(Modifier.fillMaxWidth().padding(top = 28.dp)) {
+          Column(Modifier.padding(bottom = 8.dp)) {
             Item(
               colors = clearItem(),
-              leadingContent = { AppTile(g.id, 46.dp) },
-              headlineContent = { Text(g.name, style = MaterialTheme.typography.titleMedium) },
+              leadingContent = { AppTile(g.id) },
+              headlineContent = { Text(g.name) },
               supportingContent = {
                 Column {
                   Row {
@@ -128,14 +129,14 @@ fun AppsScreen(shell: Shell, top: @Composable () -> Unit, only: String, onBack: 
                 }
               },
               trailingContent = {
-                IconBtn(hint = "Copy as JSON", onClick = {
+                app.uuob.kit.IconBtn("copy", {
                   shell.act {
                     val data = JSONObject()
                     for (c in g.cs) data.put(if (c.optString("id") == g.id) g.name else c.optString("name"), Core.call("export", params("container" to c.optString("id"))))
                     copy(ctx, data.toString(2))
                     shell.toast("Copied all ${g.name} data as JSON")
                   }
-                }) { Ico("copy", "Copy as JSON") }
+                }, edge = app.uuob.kit.Edge.End, description = "Copy as JSON")
               },
             )
             if (g.parts.isNotEmpty()) {
@@ -159,7 +160,7 @@ fun AppsScreen(shell: Shell, top: @Composable () -> Unit, only: String, onBack: 
               }
             }
             Heading("Who can access it")
-            if (g.access.isEmpty()) Caption("Nobody — only you, from this screen.", Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            if (g.access.isEmpty()) Caption("Nobody — only you, from this screen.", Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
             g.access.forEach { a ->
               val client = a.optString("client")
               val owner = client == "app:${g.id}"
@@ -169,13 +170,13 @@ fun AppsScreen(shell: Shell, top: @Composable () -> Unit, only: String, onBack: 
                 headlineContent = { Text(a.optString("client_name")) },
                 supportingContent = { Text((if (a.optString("access") == "write") "Read & write" else "Read only") + if (owner) " · owner" else "") },
                 trailingContent = {
-                  if (!owner) IconBtn(hint = "Remove access", onClick = {
+                  if (!owner) app.uuob.kit.IconBtn("close", {
                     shell.act {
                       Core.call("set_grant", params("client" to client, "app" to g.id, "access" to null))
                       shell.toast("${a.optString("client_name")} can no longer access ${g.name}")
                       load()
                     }
-                  }) { Ico("close", "Remove access") }
+                  }, edge = app.uuob.kit.Edge.End, description = "Remove access")
                 },
               )
             }
@@ -188,21 +189,23 @@ fun AppsScreen(shell: Shell, top: @Composable () -> Unit, only: String, onBack: 
                   headlineContent = { Text(device) },
                   supportingContent = { Text("Connected ${day(copy.optLong("created_at"))}") },
                   trailingContent = {
-                    IconBtn(hint = "Disconnect ${g.name} on $device", onClick = {
+                    app.uuob.kit.IconBtn("close", {
                       shell.act {
                         Core.call("delete_client", params("id" to id))
                         shell.toast("${g.name} on ${copy.text("device") ?: "that device"} was disconnected")
                         load()
                       }
-                    }) { Ico("close", "Disconnect ${g.name} on $device") }
+                    }, edge = app.uuob.kit.Edge.End, description = "Disconnect ${g.name} on $device")
                   },
                 )
               }
             }
             Line()
-            UGhost(onClick = { sheet = if (g.installed) AppSheet.Disconnect(g) else AppSheet.Wipe(g) }, Modifier.padding(horizontal = 8.dp)) {
-              Text(if (g.installed) "Disconnect ${g.name}…" else "Delete data…", color = MaterialTheme.colorScheme.error)
-            }
+            // A row like the others (its text on the card's 18 line), not a capsule.
+            Item(
+              modifier = Modifier.clickable { sheet = if (g.installed) AppSheet.Disconnect(g) else AppSheet.Wipe(g) },
+              headlineContent = { Text(if (g.installed) "Disconnect ${g.name}…" else "Delete data…", color = MaterialTheme.colorScheme.error) },
+            )
           }
         }
       }
@@ -232,7 +235,7 @@ fun AppsScreen(shell: Shell, top: @Composable () -> Unit, only: String, onBack: 
 
 @Composable
 private fun Heading(text: String) =
-  SectionLabel(text, Modifier.padding(start = 16.dp, top = 14.dp))
+  SectionLabel(text, Modifier.padding(start = 18.dp, top = 14.dp))
 
 /** A one-time code to type into an app, also on a device without UUOB. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -247,7 +250,7 @@ fun AppCode(onClose: () -> Unit) {
       code?.let { CodeView(it, "Works once.", qr = false) } ?: Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
       }
-      UButton(onClick = onClose, Modifier.fillMaxWidth().padding(top = 20.dp), large = true) { Text("Done") }
+      UButton(onClick = onClose, Modifier.fillMaxWidth().padding(top = 18.dp), large = true) { Text("Done") }
     }
   }
 }
@@ -259,21 +262,12 @@ private fun Disconnect(app: AppGroup, onClose: () -> Unit, onChoose: (delete: Bo
   Sheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
     SheetBody {
       SheetTitle("Disconnect ${app.name}?")
-      Caption("${app.name} stops working with your network on all your devices. Choose what happens to its ${plural(app.records, "item", "items")}.", Modifier.padding(top = 6.dp))
-      Spacer(Modifier.height(20.dp))
-      Choice("Keep the data", "Connect it again later and pick up where you left off.", danger = false) { onChoose(false) }
-      Spacer(Modifier.height(10.dp))
-      Choice("Delete the data too", "Permanently erased from every device.", danger = true) { onChoose(true) }
-      UTonal(onClick = onClose, Modifier.fillMaxWidth().padding(top = 16.dp), large = true) { Text("Cancel") }
+      Caption("${app.name} stops working with your network on all your devices. Keep the data to connect it again later and pick up where you left off, or delete its ${plural(app.records, "item", "items")} from every device.", Modifier.padding(top = 6.dp))
+      ConfirmActions {
+        UButton(onClick = { onChoose(false) }, Modifier.fillMaxWidth(), large = true) { Text("Keep the data") }
+        UDanger(onClick = { onChoose(true) }, Modifier.fillMaxWidth(), large = true) { Text("Delete the data too") }
+        UTonal(onClick = onClose, Modifier.fillMaxWidth(), large = true) { Text("Cancel") }
+      }
     }
   }
 }
-
-@Composable
-private fun Choice(title: String, text: String, danger: Boolean, onClick: () -> Unit) =
-  Card(onClick = onClick, Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = app.uuob.kit.Tokens.surface2)) {
-    Column(Modifier.padding(16.dp)) {
-      Text(title, style = MaterialTheme.typography.titleMedium, color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-      Caption(text)
-    }
-  }

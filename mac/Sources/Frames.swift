@@ -8,7 +8,7 @@ struct SheetLead: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(text).font(.system(size: 15)).foregroundStyle(Look.text2)
+        Text(text).font(.system(size: 17)).foregroundStyle(Look.text2)
             .fixedSize(horizontal: false, vertical: true).padding(.top, 6)
     }
 }
@@ -73,7 +73,7 @@ struct CodeEntry: View {
             HStack {
                 Spacer()
                 Button(busy ? busyAction : action, action: go)
-                    .buttonStyle(UuobButton(.primary, small: true)).keyboardShortcut(.defaultAction)
+                    .buttonStyle(UuobButton(.primary)).keyboardShortcut(.defaultAction)
                     .disabled(busy || !complete(code))
             }
             .padding(.top, 18)
@@ -133,7 +133,7 @@ struct AddChooser: View {
             IconRow(icon, last: last) {
                 Text(title).font(.system(size: 15))
                 Spacer()
-                Ico("chevron", size: 16).foregroundStyle(Look.text3)
+                Ico("chevron", size: 16).foregroundStyle(Look.text3).glyphEdge(.trailing, "chevron", size: 16, frame: 16)
             }
             .contentShape(Rectangle())
         }

@@ -4,7 +4,9 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -69,33 +71,28 @@ import com.google.zxing.qrcode.QRCodeReader
 import java.util.concurrent.Executors
 
 /**
- * A screen, as UUOB's pages always were: a large bold title with a grey line
- * about it, then its content, all scrolling together. With `onBack`, a back
- * button above the title (and the back gesture) leaves it.
+ * A screen, as every app's pages are: the kit's page frame and toolbar (a
+ * large bold title, `top` beside it, a grey line about it), then its content,
+ * all scrolling together. With `onBack`, a back button above the title (and
+ * the back gesture) leaves it.
  */
 @Composable
 fun Page(title: String, lead: String, top: @Composable () -> Unit, onBack: (() -> Unit)? = null, content: LazyListScope.() -> Unit) {
   if (onBack != null) androidx.activity.compose.BackHandler(onBack = onBack)
-  LazyColumn(
-    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding(),
-    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = if (onBack != null) 8.dp else 28.dp, bottom = 32.dp),
+  // Clear of the status bar and any camera cutout (`safeDrawing`, as the apps' pages), so the title sits where theirs does.
+  androidx.compose.foundation.layout.BoxWithConstraints(
+    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+      .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing.only(androidx.compose.foundation.layout.WindowInsetsSides.Top + androidx.compose.foundation.layout.WindowInsetsSides.Horizontal)),
   ) {
-    block {
-      if (onBack != null) {
-        IconBtn(hint = "Back", onClick = onBack, Modifier.padding(bottom = 8.dp).offset(x = (-8).dp)) { Ico("back", "Back", size = 24.dp) }
+    val narrow = maxWidth < app.uuob.kit.Narrow
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = app.uuob.kit.pagePadding(narrow)) {
+      block {
+        if (onBack != null) app.uuob.kit.IconBtn("back", onBack, Modifier.padding(bottom = 8.dp), size = 24.dp, description = "Back", edge = app.uuob.kit.Edge.Start)
+        app.uuob.kit.Toolbar(androidx.compose.ui.text.AnnotatedString(title), compact = narrow) { top() }
+        if (lead.isNotEmpty()) Secondary(lead, Modifier.padding(bottom = 10.dp))
       }
-      androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-          title, Modifier.weight(1f),
-          style = androidx.compose.ui.text.TextStyle(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = (-0.025).em),
-          color = MaterialTheme.colorScheme.onSurface,
-        )
-        top()
-      }
-      if (lead.isNotEmpty()) Secondary(lead, Modifier.padding(top = 10.dp))
-      Spacer(Modifier.height(4.dp))
+      content()
     }
-    content()
   }
 }
 

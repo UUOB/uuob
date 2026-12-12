@@ -45,23 +45,25 @@ struct PeopleView: View {
         Page(title: shell.people.first { $0.id == only }?.name.string ?? "", back: { dismiss() }) {
             ForEach(shell.people.filter { $0.id == only }) { p in
                 Card {
-                    HStack(spacing: 12) {
-                        Avatar(name: p.name.string)
+                    TileRow {
+                        Avatar(name: p.name.string, size: 36)
+                    } content: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(p.name.string).font(.system(size: 16, weight: .semibold))
+                            Text(p.name.string).font(.system(size: 17, weight: .semibold)).lineLimit(1)
                             HStack(spacing: 6) { Dot(on: p.online.bool); Text(p.online.bool ? "Online" : "Offline").font(.system(size: 13)).foregroundStyle(Look.text2) }
                         }
-                        Spacer()
+                    } trailing: {
                         Button(role: .destructive) { removing = p } label: { Ico("trash", size: 18) }
-                            .buttonStyle(IconButtonStyle()).uuobHint("Remove \(p.name.string)")
+                            .buttonStyle(IconButtonStyle()).uuobHint("Remove \(p.name.string)").glyphEdge(.trailing, "trash", size: 18)
                     }
                     let receiving = p.receiving.array
                     let sharing = p.sharing.array
                     ForEach(receiving, id: \.container.string) { s in
-                        HStack(spacing: 10) {
-                            AppTile(app: s.app.string, size: 28)
+                        TileRow {
+                            AppTile(app: s.app.string, size: 36)
+                        } content: {
                             TwoLines(title: s.name.string, detail: "\(p.name.string) shares · \(s.app_name.string) · \(can(s.access.string))")
-                            Spacer()
+                        } trailing: {
                             if s.offered.bool {
                                 Button("Decline") { act("delete_container", ["id": s.container.string]) }
                                 Button("Accept") {
@@ -77,23 +79,25 @@ struct PeopleView: View {
                         }
                     }
                     ForEach(sharing, id: \.container.string) { s in
-                        HStack(spacing: 10) {
-                            AppTile(app: s.app.string, size: 28)
+                        TileRow {
+                            AppTile(app: s.app.string, size: 36)
+                        } content: {
                             TwoLines(title: s.name.string, detail: "You share · \(s.app_name.string)")
-                            Spacer()
+                        } trailing: {
                             Segmented([("read", "Can view"), ("write", "Can edit")], selected: s.access.string) { v in
                                 act("share_with", ["container": s.container.string, "person": p.id, "access": v])
                             }
                             Button { act("share_with", ["container": s.container.string, "person": p.id, "access": nil], toast: "Stopped sharing “\(s.name.string)” with \(p.name.string)") } label: {
                                 Ico("close", size: 16)
                             }
-                            .buttonStyle(IconButtonStyle()).uuobHint("Stop sharing")
+                            .buttonStyle(IconButtonStyle()).uuobHint("Stop sharing").glyphEdge(.trailing, "close", size: 16)
                         }
                     }
                     if receiving.isEmpty && sharing.isEmpty {
                         Text("Nothing shared yet. Open a list in Tasks or a calendar in Calendar and choose Share.").font(.system(size: 13)).foregroundStyle(Look.text2)
                     }
                 }
+            .firstSection()
             }
 
         }

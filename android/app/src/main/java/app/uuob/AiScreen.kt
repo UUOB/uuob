@@ -56,13 +56,13 @@ fun AiScreen(shell: Shell, top: @Composable () -> Unit, only: String, onBack: ()
             colors = clearItem(),
             leadingContent = {
               androidx.compose.foundation.layout.Box(
-                Modifier.size(40.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(11.dp)).background(Tint.apps[4]),
+                Modifier.size(36.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).background(Tint.apps[4]),
                 contentAlignment = androidx.compose.ui.Alignment.Center,
               ) { Ico("ai", null, tint = androidx.compose.ui.graphics.Color.White) }
             },
-            headlineContent = { Text(c.optString("name"), style = MaterialTheme.typography.titleMedium) },
+            headlineContent = { Text(c.optString("name")) },
             supportingContent = { Text("Connected ${day(c.optLong("created_at"))}") },
-            trailingContent = { IconBtn(hint = "Disconnect", onClick = { removing = cid to c }) { Ico("trash", "Disconnect") } },
+            trailingContent = { app.uuob.kit.IconBtn("trash", { removing = cid to c }, edge = app.uuob.kit.Edge.End, description = "Disconnect") },
           )
           apps.forEach { k ->
             Line()

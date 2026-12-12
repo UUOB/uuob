@@ -1,5 +1,7 @@
 package app.uuob
 
+import app.uuob.kit.SheetTitle
+import app.uuob.kit.SectionLabel
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -82,23 +84,13 @@ fun clearItem() = ListItemDefaults.colors(containerColor = Color.Transparent)
  *  optional small uppercase label above and a note below. */
 @Composable
 fun Section(label: String? = null, note: String? = null, content: @Composable ColumnScope.() -> Unit) {
-  Column(Modifier.padding(top = if (label != null) 28.dp else 20.dp)) {
-    if (label != null) SectionLabel(label, Modifier.padding(start = 4.dp, bottom = 8.dp))
-    Card(
-      colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-      shape = RoundedCornerShape(18.dp),
-      border = cardEdge,
-    ) {
-      Column(Modifier.fillMaxWidth(), content = content)
-    }
-    if (note != null) Text(note, Modifier.padding(start = 4.dp, end = 4.dp, top = 10.dp), style = MaterialTheme.typography.bodySmall, color = Look.text2)
+  // 28 above every card, as in every app.
+  Column(Modifier.padding(top = 28.dp)) {
+    if (label != null) SectionLabel(label, Modifier.padding(bottom = 8.dp))
+    app.uuob.kit.WebCard(Modifier.fillMaxWidth(), content = content)
+    if (note != null) Text(note, Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodySmall, color = Look.text2)
   }
 }
-
-/** A section's label: small, grey, in capitals. */
-@Composable
-fun SectionLabel(text: String, modifier: Modifier = Modifier) =
-  Text(text.uppercase(), modifier, style = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.52.sp), color = Look.text3)
 
 
 @Composable
@@ -129,7 +121,7 @@ fun appColor(app: String): Color {
 }
 
 @Composable
-fun AppTile(app: String, size: Dp = 44.dp) =
+fun AppTile(app: String, size: Dp = 36.dp) =
   Box(Modifier.size(size).clip(RoundedCornerShape(size * 0.28f)).background(appColor(app)), contentAlignment = Alignment.Center) {
     Text(initial(app), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = (size.value * 0.46f).sp)
   }
@@ -138,7 +130,7 @@ fun initial(name: String?) = name?.trim()?.firstOrNull()?.uppercase() ?: "?"
 
 /** A person: their initial on the green to blue (yours on the blue). */
 @Composable
-fun Avatar(name: String?, size: Dp = 44.dp, mine: Boolean = false) =
+fun Avatar(name: String?, size: Dp = 36.dp, mine: Boolean = false) =
   Box(
     Modifier.size(size).clip(CircleShape).then(if (mine) Modifier.background(MaterialTheme.colorScheme.primary) else Modifier.background(Tint.person)),
     contentAlignment = Alignment.Center,
@@ -211,11 +203,11 @@ fun CodeView(invite: JSONObject, waiting: String, qr: Boolean = true) {
 /** A field for a code like "42 amber river falcon". */
 @Composable
 fun CodeField(value: String, onChange: (String) -> Unit, onGo: () -> Unit) =
-  Field(
+  app.uuob.kit.WebField(
     value, onChange, Modifier.fillMaxWidth(),
-    placeholder = { Text("e.g. 42 amber river falcon") },
-    singleLine = true,
-    textStyle = MaterialTheme.typography.titleLarge.copy(textAlign = TextAlign.Center),
+    placeholder = "e.g. 42 amber river falcon",
+    // 20 on a 22 line: big enough to read the code, and the field stays the kit's 46.
+    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 20.sp, lineHeight = 22.sp, textAlign = TextAlign.Center),
     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
     keyboardActions = KeyboardActions(onGo = { if (complete(value)) onGo() }),
   )
@@ -230,9 +222,9 @@ fun Confirm(title: String, text: String, action: String, onConfirm: () -> Unit, 
     SheetBody {
       SheetTitle(title)
       Secondary(text, Modifier.padding(top = 8.dp))
-      Actions {
-        UTonal(onClick = onDismiss, Modifier.weight(1f), large = true) { Text("Cancel") }
-        UDanger(onClick = onConfirm, Modifier.weight(1f), large = true) { Text(action) }
+      app.uuob.kit.ConfirmActions {
+        UDanger(onClick = onConfirm, Modifier.fillMaxWidth(), large = true) { Text(action) }
+        UTonal(onClick = onDismiss, Modifier.fillMaxWidth(), large = true) { Text("Cancel") }
       }
     }
   }
@@ -241,10 +233,6 @@ fun Confirm(title: String, text: String, action: String, onConfirm: () -> Unit, 
 @Composable
 fun SheetBody(content: @Composable ColumnScope.() -> Unit) =
   Column(Modifier.fillMaxWidth().padding(22.dp), content = content)
-
-@Composable
-fun SheetTitle(text: String, center: Boolean = false) =
-  Text(text, Modifier.fillMaxWidth(), style = androidx.compose.ui.text.TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.44).sp), textAlign = if (center) TextAlign.Center else TextAlign.Start)
 
 fun copy(ctx: Context, text: String) {
   ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("UUOB", text))

@@ -1,6 +1,7 @@
 package app.uuob
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -102,7 +103,8 @@ private fun AccessScreen(shell: Shell, top: @Composable () -> Unit, onOpen: (Str
             leadingContent = { RowIcon(r) },
             headlineContent = {
               Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(r.optString("name"), fontWeight = FontWeight.SemiBold)
+                // A long name gives way with "…"; the badge never shrinks.
+                Text(r.optString("name"), Modifier.weight(1f, fill = false), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Badge(r.optString("kind"))
               }
             },
@@ -112,7 +114,7 @@ private fun AccessScreen(shell: Shell, top: @Composable () -> Unit, onOpen: (Str
                 r.text("where")?.takeIf { it.isNotEmpty() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
               }
             },
-            trailingContent = { Ico("chevron", null) },
+            trailingContent = { RowChevron() },
           )
         }
       }
@@ -137,9 +139,9 @@ private fun AccessScreen(shell: Shell, top: @Composable () -> Unit, onOpen: (Str
 @Composable
 private fun RowIcon(r: JSONObject) {
   when (r.optString("kind")) {
-    "app" -> AppTile(r.optString("id"), 40.dp)
-    "person" -> Avatar(r.optString("name"), 40.dp)
-    else -> Box(Modifier.size(40.dp).clip(RoundedCornerShape(11.dp)).background(Tint.apps[4]), contentAlignment = Alignment.Center) {
+    "app" -> AppTile(r.optString("id"))
+    "person" -> Avatar(r.optString("name"))
+    else -> Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(Tint.apps[4]), contentAlignment = Alignment.Center) {
       Ico("ai", null, tint = Color.White)
     }
   }
@@ -153,7 +155,9 @@ private fun Badge(kind: String) {
     "person" -> "Person" to Tint.apps[6]
     else -> "AI" to Tint.apps[4]
   }
-  Surface(color = color.copy(alpha = 0.16f), contentColor = color, shape = RoundedCornerShape(6.dp), modifier = Modifier.padding(start = 8.dp)) {
+  // The text a deeper (light) or paler (dark) shade of the colour, so it reads at 4.5:1 on its tint.
+  val ink = if (app.uuob.kit.Colors.isOled) color else if (app.uuob.kit.Colors.isDark) androidx.compose.ui.graphics.lerp(Color.White, color, 0.8f) else androidx.compose.ui.graphics.lerp(Color.Black, color, 0.55f)
+  Surface(color = color.copy(alpha = 0.16f), contentColor = ink, shape = RoundedCornerShape(6.dp), modifier = Modifier.padding(start = 8.dp)) {
     Text(text.uppercase(), Modifier.padding(horizontal = 7.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
   }
 }
@@ -177,7 +181,7 @@ private fun AddChooser(onClose: () -> Unit, onChoose: (AddSheet) -> Unit) {
 private fun Kind(icon: String, title: String, last: Boolean = false, onClick: () -> Unit) =
   app.uuob.kit.IconRow(icon, Modifier.clickable(onClick = onClick), last = last) {
     Text(title, Modifier.weight(1f), fontSize = 15.sp)
-    Ico("chevron", null, size = 16.dp, tint = Look.text3)
+    Ico("chevron", null, Modifier.offset(x = app.uuob.kit.inkShift("chevron", 16.dp, 16.dp, app.uuob.kit.Edge.End)), size = 16.dp, tint = Look.text3)
   }
 
 /** A title, a paragraph and Done. */

@@ -1,5 +1,6 @@
 package app.uuob
 
+import app.uuob.kit.SheetTitle
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
@@ -170,14 +171,7 @@ fun UuobApp(shell: Shell) {
         }
       }
       // Toasts: a small pill, as UUOB always showed them.
-      SnackbarHost(shell.snackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp)) { data ->
-        Surface(
-          shape = androidx.compose.foundation.shape.CircleShape, color = Look.elevated, contentColor = scheme.onSurface,
-          border = androidx.compose.foundation.BorderStroke(1.dp, Look.lineStrong), shadowElevation = 8.dp,
-        ) {
-          Text(data.visuals.message, Modifier.padding(horizontal = 20.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
-        }
-      }
+      SnackbarHost(shell.snackbar, Modifier.align(Alignment.BottomCenter)) { data -> app.uuob.kit.Toast(data.visuals.message) }
     }
     // The tab bar, as UUOB's rail became on a phone: a hairline above, each
     // tab an icon in a soft tile with its name under it, a dot for news.
@@ -204,7 +198,7 @@ fun UuobApp(shell: Shell) {
                 .background(Look.elevated).padding(2.dp).clip(CircleShape).background(dot),
             )
           }
-          Text(s.title, style = androidx.compose.ui.text.TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold), color = if (on) scheme.onSurface else Look.text2)
+          Text(s.title, style = androidx.compose.ui.text.TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), color = if (on) scheme.onSurface else Look.text2)
         }
       }
     }
@@ -225,7 +219,7 @@ fun UuobApp(shell: Shell) {
 @Composable
 private fun AskSheet(shell: Shell, ask: JSONObject) {
   val scope = rememberCoroutineScope()
-  // Only an answer closes it; back means "Don't allow".
+  // Only an answer closes it; back means "Don’t allow".
   val state = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != SheetValue.Hidden })
   fun answer(allow: Boolean) = scope.launch {
     try {
@@ -253,9 +247,9 @@ private fun AskSheet(shell: Shell, ask: JSONObject) {
         SheetTitle("“${ask.optString("app_name")}” wants to $what your ${ask.optString("container_name")} data", center = true)
         Caption("You can change this any time in Access.", Modifier.fillMaxWidth().padding(top = 6.dp))
       }
-      Row(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        UTonal(onClick = { answer(false) }, Modifier.weight(1f), large = true) { Text("Don’t allow") }
-        UButton(onClick = { answer(true) }, Modifier.weight(1f), large = true) { Text("Allow") }
+      app.uuob.kit.ConfirmActions {
+        UButton(onClick = { answer(true) }, Modifier.fillMaxWidth(), large = true) { Text("Allow") }
+        UTonal(onClick = { answer(false) }, Modifier.fillMaxWidth(), large = true) { Text("Don’t allow") }
       }
     }
   }
@@ -284,9 +278,9 @@ private fun OfferSheet(shell: Shell, offer: JSONObject, person: JSONObject) {
       SheetTitle("${person.optString("name")} shared “${offer.optString("name")}” with you", center = true)
       val can = if (offer.optString("access") == "write") "You can both change it." else "You can view it, but not change it."
       Caption("It will appear in ${offer.optString("app_name")} on all your devices. $can", Modifier.fillMaxWidth().padding(top = 6.dp))
-      Row(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        UTonal(onClick = { answer(false) }, Modifier.weight(1f), large = true) { Text("Decline") }
-        UButton(onClick = { answer(true) }, Modifier.weight(1f), large = true) { Text("Accept") }
+      app.uuob.kit.ConfirmActions {
+        UButton(onClick = { answer(true) }, Modifier.fillMaxWidth(), large = true) { Text("Accept") }
+        UTonal(onClick = { answer(false) }, Modifier.fillMaxWidth(), large = true) { Text("Decline") }
       }
     }
   }

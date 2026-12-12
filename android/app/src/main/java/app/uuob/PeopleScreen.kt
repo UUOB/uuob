@@ -1,5 +1,7 @@
 package app.uuob
 
+import app.uuob.kit.SheetTitle
+import app.uuob.kit.SectionLabel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -81,14 +83,14 @@ fun PeopleScreen(shell: Shell, top: @Composable () -> Unit, only: String, onBack
           Item(
             colors = clearItem(),
             leadingContent = { Avatar(name) },
-            headlineContent = { Text(name, style = MaterialTheme.typography.titleMedium) },
+            headlineContent = { Text(name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
             supportingContent = {
               Row(verticalAlignment = Alignment.CenterVertically) {
                 Dot(p.optBoolean("online"))
                 Text("  ${if (p.optBoolean("online")) "Online" else "Offline"}")
               }
             },
-            trailingContent = { IconBtn(hint = "Remove $name", onClick = { sheet = PersonSheet.Remove(p) }) { Ico("trash", "Remove $name") } },
+            trailingContent = { app.uuob.kit.IconBtn("trash", { sheet = PersonSheet.Remove(p) }, edge = app.uuob.kit.Edge.End, description = "Remove $name") },
           )
           val receiving = p.objects("receiving")
           val sharing = p.objects("sharing")
@@ -97,7 +99,7 @@ fun PeopleScreen(shell: Shell, top: @Composable () -> Unit, only: String, onBack
             receiving.forEach { s ->
               Item(
                 colors = clearItem(),
-                leadingContent = { AppTile(s.optString("app"), 36.dp) },
+                leadingContent = { AppTile(s.optString("app")) },
                 headlineContent = { Text(s.optString("name")) },
                 supportingContent = { Text("${s.optString("app_name")} · ${can(s.optString("access"))}") },
                 trailingContent = {
@@ -118,22 +120,22 @@ fun PeopleScreen(shell: Shell, top: @Composable () -> Unit, only: String, onBack
               val container = s.optString("container")
               Item(
                 colors = clearItem(),
-                leadingContent = { AppTile(s.optString("app"), 36.dp) },
+                leadingContent = { AppTile(s.optString("app")) },
                 headlineContent = { Text(s.optString("name")) },
                 supportingContent = { Text(s.optString("app_name")) },
                 trailingContent = {
-                  IconBtn(hint = "Stop sharing", onClick = {
+                  app.uuob.kit.IconBtn("close", {
                     act("share_with", params("container" to container, "person" to p.optString("id"), "access" to null), "Stopped sharing “${s.optString("name")}” with $name")
-                  }) { Ico("close", "Stop sharing") }
+                  }, edge = app.uuob.kit.Edge.End, description = "Stop sharing")
                 },
               )
-              Choice(listOf("read" to "Can view", "write" to "Can edit"), s.optString("access"), Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) { v ->
+              Choice(listOf("read" to "Can view", "write" to "Can edit"), s.optString("access"), Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 12.dp)) { v ->
                 act("share_with", params("container" to container, "person" to p.optString("id"), "access" to v))
               }
             }
           }
           if (receiving.isEmpty() && sharing.isEmpty()) {
-            Caption("Nothing shared yet. Open a list in Tasks or a calendar in Calendar and choose Share.", Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
+            Caption("Nothing shared yet. Open a list in Tasks or a calendar in Calendar and choose Share.", Modifier.padding(start = 18.dp, end = 18.dp, bottom = 12.dp))
           }
         }
       }
@@ -165,7 +167,7 @@ fun PeopleScreen(shell: Shell, top: @Composable () -> Unit, only: String, onBack
 
 @Composable
 private fun Label(text: String) =
-  SectionLabel(text, Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp))
+  SectionLabel(text, Modifier.padding(start = 18.dp, top = 14.dp, bottom = 4.dp))
 
 /** "Your name": how you appear to people you share with. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -206,12 +208,12 @@ private fun AddPerson(shell: Shell, onClose: () -> Unit) {
           SheetTitle("Add a person", center = true)
           Caption("They choose Access → Add → A person: enter their code, and type this. It links you; nothing is shared yet.", Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 22.dp))
           CodeView(invite!!, "Waiting for them…")
-          UTonal(onClick = ::close, Modifier.fillMaxWidth().padding(top = 20.dp), large = true) { Text("Cancel") }
+          UTonal(onClick = ::close, Modifier.fillMaxWidth().padding(top = 18.dp), large = true) { Text("Cancel") }
         }
         error != null -> {
           SheetTitle("Couldn’t create a code")
           Caption(error!!, Modifier.padding(top = 6.dp))
-          UTonal(onClick = ::close, Modifier.fillMaxWidth().padding(top = 20.dp)) { Text("Close") }
+          UTonal(onClick = ::close, Modifier.fillMaxWidth().padding(top = 18.dp), large = true) { Text("Close") }
         }
         else -> Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.Center) {
           CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -256,9 +258,9 @@ private fun Meet(shell: Shell, onClose: () -> Unit) {
       CodeField(code, { code = it }, ::meet)
       error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 10.dp)) }
       Caption("You see only what they share with you.", Modifier.padding(top = 14.dp))
-      Row(Modifier.fillMaxWidth().padding(top = 22.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        UTonal(onClick = onClose, Modifier.weight(1f), large = true) { Text("Cancel") }
-        UButton(onClick = { meet() }, Modifier.weight(1f), enabled = !busy && complete(code), large = true) { Text(if (busy) "Linking…" else "Link") }
+      app.uuob.kit.FormActions {
+        UTonal(onClick = onClose) { Text("Cancel") }
+        UButton(onClick = { meet() }, enabled = !busy && complete(code)) { Text(if (busy) "Linking…" else "Link") }
       }
     }
   }

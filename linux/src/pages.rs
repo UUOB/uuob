@@ -26,13 +26,17 @@ fn group(title: &str, description: &str) -> adw::PreferencesGroup {
 
 fn icon_button(name: &str, tip: &str, sender: &Sender, msg: impl Fn() -> Msg + 'static) -> gtk::Button {
     let b = uuob_kit_gtk::icon_btn(name, 18, tip);
+    // Always at a row's (or a card's) right end: the glyph on the inset.
+    b.add_css_class("edge-end");
     let sender = sender.clone();
     b.connect_clicked(move |_| sender.input(msg()));
     b
 }
 
+/// The kit's pill: `classes` as `btn` takes them ("primary", "danger", "ghost", "lg").
 fn button(label: &str, classes: &[&str], sender: &Sender, msg: impl Fn() -> Msg + 'static) -> gtk::Button {
-    let b = gtk::Button::builder().label(label).css_classes(classes.to_vec()).valign(gtk::Align::Center).build();
+    let b = uuob_kit_gtk::btn(label, None, classes);
+    b.set_valign(gtk::Align::Center);
     let sender = sender.clone();
     b.connect_clicked(move |_| sender.input(msg()));
     b
@@ -42,7 +46,7 @@ fn button(label: &str, classes: &[&str], sender: &Sender, msg: impl Fn() -> Msg 
 fn actions(buttons: &[gtk::Button]) -> adw::PreferencesGroup {
     let row = gtk::Box::builder().spacing(12).halign(gtk::Align::Start).build();
     for b in buttons {
-        b.add_css_class("pill");
+        b.add_css_class("lg");
         row.append(b);
     }
     let g = adw::PreferencesGroup::new();
@@ -63,10 +67,8 @@ fn platform(p: &str) -> &str {
 
 /// A page's top: the kit's toolbar, its large title and maybe the round +.
 pub fn header(title: &str, add: Option<&gtk::Button>) -> adw::PreferencesGroup {
-    let g = adw::PreferencesGroup::new();
+    let g = adw::PreferencesGroup::builder().css_classes(["page-head"]).build();
     let (bar, _) = uuob_kit_gtk::toolbar(&glib::markup_escape_text(title), false, &[], add);
-    bar.set_margin_top(24);
-    bar.set_margin_bottom(0);
     g.add(&bar);
     g
 }
@@ -102,23 +104,22 @@ pub fn network(d: &Data, picked: Option<&str>, sender: &Sender) -> Vec<adw::Pref
         let status = if me { "This device" } else if online { "Online" } else { "Offline" };
         let keeps = if dev["keeper"].as_bool() == Some(true) { " · keeps everything" } else { "" };
         let version = dev["version"].as_str().map_or(" · an older UUOB".to_string(), |v| format!(" · UUOB {v}"));
-        let row = adw::ActionRow::builder().title(s(dev, "name")).subtitle(format!("{status} · {}{version}{keeps}", platform(s(dev, "platform")))).build();
         let phone = matches!(s(dev, "platform"), "android" | "ios");
-        let tile = gtk::Box::builder().css_classes(["devtile"]).width_request(44).height_request(44).valign(gtk::Align::Center).halign(gtk::Align::Center).homogeneous(true).build();
-        tile.append(&icon(if phone { "phone" } else { "laptop" }, 24));
-        row.add_prefix(&tile);
+        let tile = gtk::Box::builder().css_classes(["devtile"]).width_request(TILE).height_request(TILE).halign(gtk::Align::Center).homogeneous(true).build();
+        tile.append(&icon(if phone { "phone" } else { "laptop" }, 20));
+        let (row, end) = tile_row(&tile, &row_title(s(dev, "name")), &format!("{status} · {}{version}{keeps}", platform(s(dev, "platform"))));
         if me {
             let name = s(dev, "name").to_string();
-            row.add_suffix(&icon_button("edit", "Rename", sender, move || Msg::Dialog(Open::Rename(name.clone()))));
+            end.append(&icon_button("edit", "Rename", sender, move || Msg::Dialog(Open::Rename(name.clone()))));
         } else {
             let dev = dev.clone();
-            row.add_suffix(&icon_button("trash", "Remove from network", sender, move || Msg::Dialog(Open::RemoveDevice(dev.clone()))));
+            end.append(&icon_button("trash", "Remove from network", sender, move || Msg::Dialog(Open::RemoveDevice(dev.clone()))));
         }
         list.add(&row);
     }
     out.push(list);
-    let add = button("Add a Device…", &["suggested-action"], sender, || Msg::Dialog(Open::AddDevice));
-    out.push(if d.devices.len() <= 1 { actions(&[add, button("Join a Network…", &[], sender, || Msg::Dialog(Open::Join))]) } else { actions(&[add]) });
+    let add = button("Add a device…", &["primary"], sender, || Msg::Dialog(Open::AddDevice));
+    out.push(if d.devices.len() <= 1 { actions(&[add, button("Join a network…", &[], sender, || Msg::Dialog(Open::Join))]) } else { actions(&[add]) });
     out
 }
 
@@ -127,26 +128,25 @@ pub fn settings(d: &Data, sender: &Sender) -> Vec<adw::PreferencesGroup> {
     let mut out = vec![header("Settings", None)];
     let me = s(&d.status["network"], "name").to_string();
     let you = group("You", "");
-    let row = adw::ActionRow::builder().title(if me.is_empty() { "No name yet" } else { &me }).subtitle("The name people you link with see").build();
-    row.add_prefix(&avatar(&me, 40));
+    let (row, end) = tile_row(&avatar(&me, TILE), &row_title(if me.is_empty() { "No name yet" } else { &me }), "The name people you link with see");
     let current = me.clone();
-    row.add_suffix(&icon_button("edit", "Change name", sender, move || Msg::Dialog(Open::Name(current.clone(), None))));
+    end.append(&icon_button("edit", "Change name", sender, move || Msg::Dialog(Open::Name(current.clone(), None))));
     you.add(&row);
     out.push(you);
 
     let this = group("This computer", "");
-    let row = adw::SwitchRow::builder().title("Start at login").active(d.autostart).build();
+    let row = adw::SwitchRow::builder().use_markup(false).title("Start at login").active(d.autostart).build();
     let s2 = sender.clone();
     row.connect_active_notify(move |r| s2.input(Msg::Act("set_autostart", json!({ "on": r.is_active() }), None)));
     this.add(&row);
     let ok = d.server_error.is_none();
-    let row = adw::ActionRow::builder()
+    let row = adw::ActionRow::builder().use_markup(false)
         .title("Apps can connect")
         .subtitle(d.server_error.clone().unwrap_or_else(|| format!("AI server: {}", d.mcp_url)))
         .build();
     row.add_suffix(&gtk::Label::builder().label(if ok { "Running" } else { "Stopped" }).css_classes([if ok { "success" } else { "error" }]).build());
     this.add(&row);
-    let row = adw::ActionRow::builder().title("Look").subtitle("For UUOB and every app on this computer").build();
+    let row = adw::ActionRow::builder().use_markup(false).title("Look").subtitle("For UUOB and every app on this computer").build();
     let s3 = sender.clone();
     row.add_suffix(&choice(&[("system", "Auto"), ("light", "Light"), ("dark", "Dark"), ("oled", "OLED")], &uuob_kit_gtk::appearance(), move |a| {
         uuob_kit_gtk::set_appearance(&a);
@@ -162,14 +162,14 @@ pub fn settings(d: &Data, sender: &Sender) -> Vec<adw::PreferencesGroup> {
         let storage = group("Storage devices", "");
         for dev in &d.devices {
             let keeper = dev["keeper"].as_bool() == Some(true);
-            let row = adw::SwitchRow::builder().title(s(dev, "name")).subtitle(if keeper { "Keeps everything" } else { "Keeps what its apps ask for" }).active(keeper).build();
+            let row = adw::SwitchRow::builder().use_markup(false).title(s(dev, "name")).subtitle(if keeper { "Keeps everything" } else { "Keeps what its apps ask for" }).active(keeper).build();
             let id = s(dev, "id").to_string();
             let sender = sender.clone();
             row.connect_active_notify(move |r| sender.input(Msg::Act("set_keeper", json!({ "device": id, "on": r.is_active() }), None)));
             storage.add(&row);
         }
         if keepers > 0 {
-            let row = adw::ActionRow::builder().title("Copies").subtitle("How many storage devices keep each thing").build();
+            let row = adw::ActionRow::builder().use_markup(false).title("Copies").subtitle("How many storage devices keep each thing").build();
             let sender = sender.clone();
             row.add_suffix(&choice(&[("1", "1"), ("2", "2")], &copies.to_string(), move |n| {
                 sender.input(Msg::Act("set_copies", json!({ "copies": n.parse::<u64>().unwrap_or(1) }), None))
@@ -180,13 +180,13 @@ pub fn settings(d: &Data, sender: &Sender) -> Vec<adw::PreferencesGroup> {
     }
 
     let updates = group("Updates", "");
-    updates.add(&adw::ActionRow::builder().title(format!("UUOB {}", d.version)).subtitle("When a new version is out, an Update button appears at the top.").build());
+    updates.add(&adw::ActionRow::builder().use_markup(false).title(format!("UUOB {}", d.version)).subtitle("When a new version is out, an Update button appears at the top.").build());
     out.push(updates);
 
     if !alone {
         let net = group("Network", "");
-        let row = adw::ActionRow::builder().title("Leave this network").subtitle("This computer stops syncing with your other devices.").build();
-        row.add_suffix(&button("Leave…", &["destructive-action"], sender, || Msg::Dialog(Open::Leave)));
+        let row = adw::ActionRow::builder().use_markup(false).title("Leave this network").subtitle("This computer stops syncing with your other devices.").build();
+        row.add_suffix(&button("Leave…", &["danger"], sender, || Msg::Dialog(Open::Leave)));
         net.add(&row);
         out.push(net);
     }
@@ -204,11 +204,9 @@ pub fn access(d: &Data, open: Option<&str>, show: &str, sender: &Sender) -> Vec<
         };
         // Gone (disconnected, removed): back to the list.
         if !detail.is_empty() {
-            let back = gtk::Button::builder().css_classes(["flat"]).halign(gtk::Align::Start).build();
-            let inside = gtk::Box::builder().spacing(6).build();
-            inside.append(&icon("back", 18));
-            inside.append(&gtk::Label::new(Some("Access")));
-            back.set_child(Some(&inside));
+            // Its chevron on the title's edge (the kit's `edge-start`).
+            let back = uuob_kit_gtk::btn("Access", Some("back"), &["ghost", "edge-start"]);
+            back.set_halign(gtk::Align::Start);
             let s2 = sender.clone();
             back.connect_clicked(move |_| s2.input(Msg::Row(None)));
             let top = adw::PreferencesGroup::new();
@@ -240,29 +238,33 @@ pub fn access(d: &Data, open: Option<&str>, show: &str, sender: &Sender) -> Vec<
     let items = gtk::ListBox::builder().css_classes(["boxed-list"]).selection_mode(gtk::SelectionMode::None).build();
     for r in rows {
         let kind = s(r, "kind");
-        // The name, a small coloured badge and where it runs, as on the Mac and Android.
-        let (badge, color) = match kind { "app" => ("APP", "#0A84FF"), "person" => ("PERSON", "#40C8E0"), _ => ("AI", "#BF5AF2") };
-        let mut title = format!(
-            "{}  <span size=\"x-small\" weight=\"bold\" foreground=\"{color}\" bgcolor=\"{color}\" bgalpha=\"16%\"> {badge} </span>",
-            glib::markup_escape_text(s(r, "name"))
-        );
+        // The name ("…" when long), a small coloured badge (the kit's `tag`, never squeezed) and where it runs, as on the Mac and Android.
+        let (badge, color) = match kind { "app" => ("APP", "blue"), "person" => ("PERSON", "teal"), _ => ("AI", "purple") };
+        let title = gtk::Box::builder().spacing(8).build();
+        title.append(&row_title(s(r, "name")));
+        let tag = gtk::Label::builder().label(badge).valign(gtk::Align::Center).css_classes(["tag", &format!("tag-{color}")]).build();
+        title.append(&tag);
         if !s(r, "where").is_empty() && kind != "person" {
-            title += &format!("  <span size=\"small\" weight=\"normal\" alpha=\"55%\">{}</span>", glib::markup_escape_text(s(r, "where")));
+            title.append(&gtk::Label::builder().label(s(r, "where")).valign(gtk::Align::Center).css_classes(["row-where"]).build());
         }
-        let row = adw::ActionRow::builder().title(title).use_markup(true).subtitle(glib::markup_escape_text(s(r, "summary")).as_str()).activatable(true).build();
-        row.add_prefix(&match kind {
-            "app" => app_tile(s(r, "id"), 40),
-            "person" => avatar(s(r, "name"), 40),
+        let tile = match kind {
+            "app" => app_tile(s(r, "id"), TILE),
+            "person" => avatar(s(r, "name"), TILE),
             _ => {
-                let tile = gtk::Box::builder().css_classes(["tile", "purple"]).width_request(40).height_request(40).valign(gtk::Align::Center).homogeneous(true).build();
+                let tile = gtk::Box::builder().css_classes(["tile", "purple"]).width_request(TILE).height_request(TILE).homogeneous(true).build();
                 tile.append(&icon("ai", 20));
                 tile.upcast()
             }
-        });
-        row.add_suffix(&icon("chevron", 18));
-        let (s2, key) = (sender.clone(), s(r, "key").to_string());
-        row.connect_activated(move |_| s2.input(Msg::Row(Some(key.clone()))));
+        };
+        let (row, end) = tile_row(&tile, &title, s(r, "summary"));
+        row.set_activatable(true);
+        row.set_widget_name(s(r, "key"));
+        end.append(&icon("chevron", 18));
         items.append(&row);
+    }
+    {
+        let s2 = sender.clone();
+        items.connect_row_activated(move |_, row| s2.input(Msg::Row(Some(row.widget_name().to_string()))));
     }
     list.add(&items);
     vec![top, list]
@@ -274,46 +276,43 @@ pub fn people(d: &Data, only: &str, sender: &Sender) -> Vec<adw::PreferencesGrou
         let name = s(p, "name").to_string();
         let g = group("", "");
         let online = p["online"].as_bool() == Some(true);
-        let head = adw::ActionRow::builder().title(&name).subtitle(if online { "Online" } else { "Offline" }).build();
-        head.add_prefix(&avatar(&name, 40));
+        let (head, end) = tile_row(&avatar(&name, TILE), &row_title(&name), if online { "Online" } else { "Offline" });
         let person = p.clone();
-        head.add_suffix(&icon_button("trash", &format!("Remove {name}"), sender, move || Msg::Dialog(Open::RemovePerson(person.clone()))));
+        end.append(&icon_button("trash", &format!("Remove {name}"), sender, move || Msg::Dialog(Open::RemovePerson(person.clone()))));
         g.add(&head);
         let receiving = p["receiving"].as_array().cloned().unwrap_or_default();
         let sharing = p["sharing"].as_array().cloned().unwrap_or_default();
         for r in &receiving {
             let can = if s(r, "access") == "write" { "Can edit" } else { "Can view" };
-            let row = adw::ActionRow::builder().title(s(r, "name")).subtitle(format!("{name} shares · {} · {can}", s(r, "app_name"))).build();
-            row.add_prefix(&app_tile(s(r, "app"), 32));
+            let (row, end) = tile_row(&app_tile(s(r, "app"), TILE), &row_title(s(r, "name")), &format!("{name} shares · {} · {can}", s(r, "app_name")));
             let c = s(r, "container").to_string();
             if r["offered"].as_bool() == Some(true) {
                 let c2 = c.clone();
-                row.add_suffix(&button("Decline", &["flat"], sender, move || Msg::Act("delete_container", json!({ "id": c2 }), None)));
+                end.append(&button("Decline", &["ghost"], sender, move || Msg::Act("delete_container", json!({ "id": c2 }), None)));
                 let toast = format!("“{}” was added to {}", s(r, "name"), s(r, "app_name"));
-                row.add_suffix(&button("Accept", &["suggested-action"], sender, move || Msg::Act("accept_share", json!({ "container": c }), Some(toast.clone()))));
+                end.append(&button("Accept", &["primary"], sender, move || Msg::Act("accept_share", json!({ "container": c }), Some(toast.clone()))));
             } else {
                 let toast = format!("You left “{}”", s(r, "name"));
-                row.add_suffix(&button("Leave", &["flat", "error"], sender, move || Msg::Act("delete_container", json!({ "id": c }), Some(toast.clone()))));
+                end.append(&button("Leave", &["danger"], sender, move || Msg::Act("delete_container", json!({ "id": c }), Some(toast.clone()))));
             }
             g.add(&row);
         }
         for sh in &sharing {
-            let row = adw::ActionRow::builder().title(s(sh, "name")).subtitle(format!("You share · {}", s(sh, "app_name"))).build();
-            row.add_prefix(&app_tile(s(sh, "app"), 32));
+            let (row, end) = tile_row(&app_tile(s(sh, "app"), TILE), &row_title(s(sh, "name")), &format!("You share · {}", s(sh, "app_name")));
             let (c, pid) = (s(sh, "container").to_string(), s(p, "id").to_string());
             let sender2 = sender.clone();
             let (c2, pid2) = (c.clone(), pid.clone());
-            row.add_suffix(&choice(&[("read", "Can view"), ("write", "Can edit")], s(sh, "access"), move |v| {
+            end.append(&choice(&[("read", "Can view"), ("write", "Can edit")], s(sh, "access"), move |v| {
                 sender2.input(Msg::Act("share_with", json!({ "container": c2, "person": pid2, "access": v }), None))
             }));
             let toast = format!("Stopped sharing “{}” with {name}", s(sh, "name"));
-            row.add_suffix(&icon_button("close", "Stop sharing", sender, move || {
+            end.append(&icon_button("close", "Stop sharing", sender, move || {
                 Msg::Act("share_with", json!({ "container": c, "person": pid, "access": null }), Some(toast.clone()))
             }));
             g.add(&row);
         }
         if receiving.is_empty() && sharing.is_empty() {
-            g.add(&adw::ActionRow::builder().title("Nothing shared yet").subtitle("Open a list or a calendar in its app and choose Share.").build());
+            g.add(&adw::ActionRow::builder().use_markup(false).title("Nothing shared yet").subtitle("Open a list or a calendar in its app and choose Share.").build());
         }
         out.push(g);
     }
@@ -346,11 +345,10 @@ pub fn apps(d: &Data, only: &str, sender: &Sender) -> Vec<adw::PreferencesGroup>
             notes.push(if safe >= needed { format!("On {}", plural(safe, "storage device", "storage devices")) } else { "Waiting for a storage device".into() });
         }
         let g = group(&name, "");
-        let head = adw::ActionRow::builder().title(&name).subtitle(notes.join("\n")).build();
-        head.add_prefix(&app_tile(id, 40));
+        let (head, end) = tile_row(&app_tile(id, TILE), &row_title(&name), &notes.join("\n"));
         let (cs_ids, gname) = (cs.iter().map(|c| (s(c, "id").to_string(), s(c, "name").to_string())).collect::<Vec<_>>(), name.clone());
         let app_id = id.to_string();
-        head.add_suffix(&icon_button("copy", "Copy as JSON", sender, move || Msg::Dialog(Open::Export(app_id.clone(), gname.clone(), cs_ids.clone()))));
+        end.append(&icon_button("copy", "Copy as JSON", sender, move || Msg::Dialog(Open::Export(app_id.clone(), gname.clone(), cs_ids.clone()))));
         g.add(&head);
         for part in cs.iter().filter(|c| s(c, "id") != id) {
             let mut sub = if part["here"].as_bool() == Some(true) { plural(part["records"].as_u64().unwrap_or(0), "item", "items") } else { "Not on this device".into() };
@@ -359,12 +357,12 @@ pub fn apps(d: &Data, only: &str, sender: &Sender) -> Vec<adw::PreferencesGroup>
             } else if let Some(with) = part["shared_with"].as_array().filter(|w| !w.is_empty()) {
                 sub += &format!(" · Shared with {}", with.iter().map(|p| s(p, "name")).collect::<Vec<_>>().join(", "));
             }
-            g.add(&adw::ActionRow::builder().title(s(part, "name")).subtitle(sub).build());
+            g.add(&adw::ActionRow::builder().use_markup(false).title(s(part, "name")).subtitle(sub).build());
         }
         for a in cs.first().and_then(|c| c["access"].as_array()).into_iter().flatten() {
             let client = s(a, "client").to_string();
             let owner = client == format!("app:{id}");
-            let row = adw::ActionRow::builder().title(s(a, "client_name")).subtitle(format!("{}{}", if s(a, "access") == "write" { "Read & write" } else { "Read only" }, if owner { " · owner" } else { "" })).build();
+            let row = adw::ActionRow::builder().use_markup(false).title(s(a, "client_name")).subtitle(format!("{}{}", if s(a, "access") == "write" { "Read & write" } else { "Read only" }, if owner { " · owner" } else { "" })).build();
             if !owner {
                 let (app_id, toast) = (id.to_string(), format!("{} can no longer access {name}", s(a, "client_name")));
                 row.add_suffix(&icon_button("close", "Remove access", sender, move || {
@@ -376,17 +374,18 @@ pub fn apps(d: &Data, only: &str, sender: &Sender) -> Vec<adw::PreferencesGroup>
         if let Some(clients) = d.clients.as_object() {
             for (cid, copy) in clients.iter().filter(|(_, c)| s(c, "app") == id && !c["endpoint"].is_null()) {
                 let device = copy["device"].as_str().unwrap_or("Another device").to_string();
-                let row = adw::ActionRow::builder().title(&device).subtitle(format!("Without UUOB · connected {}", day(copy["created_at"].as_f64().unwrap_or(0.0)))).build();
+                let row = adw::ActionRow::builder().use_markup(false).title(&device).subtitle(format!("Without UUOB · connected {}", day(copy["created_at"].as_f64().unwrap_or(0.0)))).build();
                 let (cid, toast) = (cid.clone(), format!("{name} on {device} was disconnected"));
                 row.add_suffix(&icon_button("close", "Disconnect", sender, move || Msg::Act("delete_client", json!({ "id": cid }), Some(toast.clone()))));
                 g.add(&row);
             }
         }
         let (app_id, gname) = (id.to_string(), name.clone());
-        let label = if installed { format!("Disconnect {name}…") } else { "Delete Data…".into() };
-        let b = button(&label, &["destructive-action"], sender, move || Msg::Dialog(Open::Uninstall(app_id.clone(), gname.clone(), installed, records)));
+        let label = if installed { format!("Disconnect {name}…") } else { "Delete data…".into() };
+        let b = button(&label, &["danger"], sender, move || Msg::Dialog(Open::Uninstall(app_id.clone(), gname.clone(), installed, records)));
         b.set_halign(gtk::Align::End);
-        b.set_margin_top(8);
+        // 28 under the card, as between cards.
+        b.set_margin_top(28);
         g.add(&b);
         out.push(g);
     }
@@ -410,7 +409,7 @@ pub fn ai(d: &Data, only: &str, sender: &Sender) -> Vec<adw::PreferencesGroup> {
             let app = s(k, "owner_app").to_string();
             let title = d.containers.iter().find(|c| s(c, "id") == app).map(|c| s(c, "name")).unwrap_or(app.as_str()).to_string();
             let level = k["access"].as_array().into_iter().flatten().find(|a| s(a, "client") == format!("ai:{cid}")).map(|a| s(a, "access")).unwrap_or("none");
-            let row = adw::ActionRow::builder().title(&title).build();
+            let row = adw::ActionRow::builder().use_markup(false).title(&title).build();
             let (sender2, cid3) = (sender.clone(), cid.clone());
             row.add_suffix(&choice(&[("none", "No access"), ("read", "Read"), ("write", "Read & write")], level, move |v| {
                 let access = if v == "none" { Value::Null } else { Value::String(v) };
