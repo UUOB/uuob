@@ -31,12 +31,12 @@ struct AiView: View {
             ForEach(clients, id: \.key) { client in
                 Card {
                     TileRow {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.purple)
-                            .frame(width: 36, height: 36).overlay(Ico("ai", size: 20).foregroundStyle(.white))
+                        RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.purple)
+                            .frame(width: 32, height: 32).overlay(Ico("ai", size: 16).foregroundStyle(.white))
                     } content: {
                         TwoLines(title: client.value.name.string, detail: "Connected \(client.value.created_at.date.formatted(date: .abbreviated, time: .omitted))")
                     } trailing: {
-                        Button(role: .destructive) { removing = client } label: { Ico("trash", size: 18) }.buttonStyle(IconButtonStyle()).uuobHint("Disconnect")
+                        Button(role: .destructive) { removing = client } label: { Ico("trash", size: 16) }.buttonStyle(IconButtonStyle()).uuobHint("Disconnect")
                             .glyphEdge(.trailing, "trash", size: 18)
                     }
                     ForEach(apps) { k in
@@ -48,7 +48,7 @@ struct AiView: View {
                                 }
                             }
                         } label: {
-                            Text(appName(k)).font(.system(size: 17, weight: .semibold)).lineLimit(1)
+                            Text(appName(k)).font(.system(size: 14, weight: .semibold)).lineLimit(1)
                         }
                     }
                 }
@@ -117,7 +117,7 @@ private struct Snippet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(label).font(.system(size: 15, weight: .semibold))
+                Text(label).font(.system(size: 14, weight: .semibold))
                 Spacer()
                 Button(action: copy) { HStack(spacing: 6) { Ico("copy", size: 16); Text("Copy") } }.buttonStyle(UuobButton(small: true))
             }

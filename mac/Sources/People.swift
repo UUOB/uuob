@@ -46,21 +46,21 @@ struct PeopleView: View {
             ForEach(shell.people.filter { $0.id == only }) { p in
                 Card {
                     TileRow {
-                        Avatar(name: p.name.string, size: 36)
+                        Avatar(name: p.name.string, size: 32)
                     } content: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(p.name.string).font(.system(size: 17, weight: .semibold)).lineLimit(1)
-                            HStack(spacing: 6) { Dot(on: p.online.bool); Text(p.online.bool ? "Online" : "Offline").font(.system(size: 13)).foregroundStyle(Look.text2) }
+                            Text(p.name.string).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                            HStack(spacing: 6) { Dot(on: p.online.bool); Text(p.online.bool ? "Online" : "Offline").font(.system(size: 12)).foregroundStyle(Look.text2) }
                         }
                     } trailing: {
-                        Button(role: .destructive) { removing = p } label: { Ico("trash", size: 18) }
+                        Button(role: .destructive) { removing = p } label: { Ico("trash", size: 16) }
                             .buttonStyle(IconButtonStyle()).uuobHint("Remove \(p.name.string)").glyphEdge(.trailing, "trash", size: 18)
                     }
                     let receiving = p.receiving.array
                     let sharing = p.sharing.array
                     ForEach(receiving, id: \.container.string) { s in
                         TileRow {
-                            AppTile(app: s.app.string, size: 36)
+                            AppTile(app: s.app.string, size: 32)
                         } content: {
                             TwoLines(title: s.name.string, detail: "\(p.name.string) shares · \(s.app_name.string) · \(can(s.access.string))")
                         } trailing: {
@@ -80,7 +80,7 @@ struct PeopleView: View {
                     }
                     ForEach(sharing, id: \.container.string) { s in
                         TileRow {
-                            AppTile(app: s.app.string, size: 36)
+                            AppTile(app: s.app.string, size: 32)
                         } content: {
                             TwoLines(title: s.name.string, detail: "You share · \(s.app_name.string)")
                         } trailing: {
@@ -94,7 +94,7 @@ struct PeopleView: View {
                         }
                     }
                     if receiving.isEmpty && sharing.isEmpty {
-                        Text("Nothing shared yet. Open a list in Tasks or a calendar in Calendar and choose Share.").font(.system(size: 13)).foregroundStyle(Look.text2)
+                        Text("Nothing shared yet. Open a list in Tasks or a calendar in Calendar and choose Share.").font(.system(size: 12)).foregroundStyle(Look.text2)
                     }
                 }
             .firstSection()

@@ -149,7 +149,7 @@ fn not_blank(s: &str) -> bool {
 /// The kit's detail card; `body` is replaced as it goes (a code, then "joined").
 fn sheet(root: &adw::ApplicationWindow, title: &str) -> (adw::Dialog, gtk::Box) {
     let (d, body) = uuob_kit_gtk::detail_sheet(title, &[]);
-    body.set_spacing(18);
+    body.set_spacing(16);
     body.set_margin_top(6);
     // Shown once the caller has put its first lines in: presented empty, the
     // sheet kept the height of its title and cut off what came after.
@@ -212,11 +212,11 @@ fn show_code(body: &gtk::Box, invite: &Value, waiting: &str, with_qr: bool) {
 fn success(body: &gtk::Box, dialog: &adw::Dialog, title: &str, description: &str) {
     clear(body);
     let state = uuob_kit_gtk::empty_state("check", title, "green", None);
-    state.set_margin_top(18);
+    state.set_margin_top(16);
     state.set_margin_bottom(0);
     body.append(&state);
     body.append(&gtk::Label::builder().label(description).wrap(true).justify(gtk::Justification::Center).css_classes(["secondary"]).build());
-    let done = uuob_kit_gtk::btn("Done", None, &["primary"]);
+    let done = uuob_kit_gtk::btn("Done", None, &["primary", "sheet-btn"]);
     done.set_halign(gtk::Align::Center);
     let dialog = dialog.clone();
     done.connect_clicked(move |_| {
@@ -551,7 +551,7 @@ fn share_sheet(root: &adw::ApplicationWindow, sender: Sender, ask: Value, data: 
                     group.append(&row);
                 }
                 let plus = gtk::Box::builder().css_classes(["devtile"]).width_request(TILE).height_request(TILE).homogeneous(true).build();
-                plus.append(&icon("plus", 20));
+                plus.append(&icon("plus", 18));
                 let (new, end) = tile_row(&plus, &row_title("Someone new…"), "");
                 end.append(&icon("chevron", 18));
                 // A click, or Enter / Space when it has the keyboard focus.
@@ -606,7 +606,7 @@ fn someone_new(body: &gtk::Box, container: &str, access: &str, list: Rc<RefCell<
     pick.set_halign(gtk::Align::Start);
     body.append(&pick);
     body.append(&spinner("Creating a code…"));
-    let back = uuob_kit_gtk::btn("Back", None, &[]);
+    let back = uuob_kit_gtk::btn("Back", None, &["sheet-btn"]);
     back.set_halign(gtk::Align::Center);
     let (l3, i3) = (list.clone(), invite.clone());
     back.connect_clicked(move |_| {

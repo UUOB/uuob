@@ -114,7 +114,7 @@ fun ShareSheet(shell: Shell, ask: JSONObject) {
       if (step == "new") {
         SheetTitle("Share with someone new", center = true)
         Caption("They choose Access → Add → A person: enter their code, and type this.", Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 18.dp))
-        Choice(LEVELS.drop(1), access, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 22.dp)) { access = it; newInvite() }
+        Choice(LEVELS.drop(1), access, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 20.dp)) { access = it; newInvite() }
         when {
           invite != null -> CodeView(invite!!, "Waiting for them…")
           error != null -> Text(error!!, color = MaterialTheme.colorScheme.error)

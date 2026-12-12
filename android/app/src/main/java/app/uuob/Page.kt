@@ -71,10 +71,9 @@ import com.google.zxing.qrcode.QRCodeReader
 import java.util.concurrent.Executors
 
 /**
- * A screen, as every app's pages are: the kit's page frame and toolbar (a
- * large bold title, `top` beside it, a grey line about it), then its content,
- * all scrolling together. With `onBack`, a back button above the title (and
- * the back gesture) leaves it.
+ * A screen, as every app's pages are: the kit's page frame and title row (Back at
+ * its left with `onBack`, the large bold title, `top`, the page's actions, at its
+ * right), then its content, all scrolling together. The back gesture leaves it too.
  */
 @Composable
 fun Page(title: String, lead: String, top: @Composable () -> Unit, onBack: (() -> Unit)? = null, content: LazyListScope.() -> Unit) {
@@ -85,10 +84,10 @@ fun Page(title: String, lead: String, top: @Composable () -> Unit, onBack: (() -
       .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing.only(androidx.compose.foundation.layout.WindowInsetsSides.Top + androidx.compose.foundation.layout.WindowInsetsSides.Horizontal)),
   ) {
     val narrow = maxWidth < app.uuob.kit.Narrow
+    // The title row [pageTop] under the status bar (P30): Back at its left with `onBack`, the title, the page's actions (`top`) at its right.
     LazyColumn(Modifier.fillMaxSize(), contentPadding = app.uuob.kit.pagePadding(narrow)) {
       block {
-        if (onBack != null) app.uuob.kit.IconBtn("back", onBack, Modifier.padding(bottom = 8.dp), size = 24.dp, description = "Back", edge = app.uuob.kit.Edge.Start)
-        app.uuob.kit.Toolbar(androidx.compose.ui.text.AnnotatedString(title), compact = narrow) { top() }
+        app.uuob.kit.Toolbar(androidx.compose.ui.text.AnnotatedString(title), compact = narrow, lead = onBack?.let { app.uuob.kit.LeadButton("back", "Back", it) }) { top() }
         if (lead.isNotEmpty()) Secondary(lead, Modifier.padding(bottom = 10.dp))
       }
       content()

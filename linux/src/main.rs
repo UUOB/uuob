@@ -120,8 +120,11 @@ pub struct Widgets {
     banner: adw::Banner,
     update: gtk::Button,
     pages: [gtk::Box; 3],
-    /// The sidebar's and the rail's buttons: the screen each opens, the button, its dot.
+    /// The sidebar's buttons: the screen each opens, the button, its dot.
     navs: Vec<(&'static str, gtk::Button, gtk::Box)>,
+    /// Access's + on the header row: shown on the Access list only.
+    add: gtk::Button,
+    listing: std::rc::Rc<std::cell::Cell<bool>>,
     groups: Vec<(usize, adw::PreferencesGroup)>,
     stack: adw::ViewStack,
 }
@@ -152,18 +155,24 @@ impl relm4::Component for App {
             stack.add_titled_with_icon(&scroll, Some(id), title, icon);
         }
 
-        // The window's buttons once, on the content's side (the sidebar has its own header bar, the kit's).
-        let header = adw::HeaderBar::builder().show_title(false).show_start_title_buttons(false).build();
-        // Update stays here, where it shows in a narrow window too; the kit's small pill.
+        // The kit's header row: the toggle, Update after it; Access's + and the menu by the window's buttons.
+        // Update: the kit's small pill.
         let update = gtk::Button::builder().css_classes(["btn", "primary", "sm"]).valign(gtk::Align::Center).visible(false).build();
         update.connect_clicked({
             let sender = sender.clone();
             move |_| sender.input(Msg::InstallUpdate)
         });
-        header.pack_start(&update);
         let menu = gio::Menu::new();
         menu.append(Some("Quit UUOB"), Some("app.quit"));
-        header.pack_end(&gtk::MenuButton::builder().icon_name("open-menu-symbolic").menu_model(&menu).tooltip_text("Menu").build());
+        let add = uuob_kit_gtk::plus_button("Add an app, a person or an AI (Ctrl+N or C)");
+        {
+            let sender = sender.clone();
+            add.connect_clicked(move |_| sender.input(Msg::Dialog(dialogs::Open::Add)));
+        }
+        add.set_visible(false);
+        let end = gtk::Box::builder().spacing(6).build();
+        end.append(&add);
+        end.append(&gtk::MenuButton::builder().icon_name("open-menu-symbolic").menu_model(&menu).tooltip_text("Menu").valign(gtk::Align::Center).css_classes(["uuob-menu"]).build());
 
         let banner = adw::Banner::new("");
         let toasts = adw::ToastOverlay::new();
@@ -171,48 +180,34 @@ impl relm4::Component for App {
         content.append(&banner);
         content.append(&stack);
         stack.set_vexpand(true);
-        let view = adw::ToolbarView::new();
-        view.add_top_bar(&header);
-        view.set_content(Some(&content));
-        toasts.set_child(Some(&view));
+        toasts.set_child(Some(&content));
 
-        // The sidebar every UUOB app has (the kit's): the pages with their
-        // names, folding to a rail of icons below 600 wide or with its toggle.
+        // The sidebar every UUOB app has (the kit's): the pages with their names.
         let mut navs = Vec::new();
-        let side = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(2).vexpand(true).build();
-        let rail = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(6).vexpand(true).build();
+        let side = gtk::Box::builder().orientation(gtk::Orientation::Vertical).vexpand(true).build();
         for (n, (id, title, glyph)) in [("network", "Network", "network"), ("access", "Access", "shield"), ("settings", "Settings", "settings")].into_iter().enumerate() {
             let dot = gtk::Box::builder().css_classes(["navdot"]).valign(gtk::Align::Center).visible(false).build();
-            let b = uuob_kit_gtk::sidebar_row(Some(&icon(glyph, 20)), title, Some(dot.upcast_ref()), false);
-            let mark = gtk::Overlay::builder().child(&icon(glyph, 20)).build();
-            let rdot = gtk::Box::builder().css_classes(["navdot"]).halign(gtk::Align::End).valign(gtk::Align::Start).visible(false).build();
-            mark.add_overlay(&rdot);
-            let tip = format!("{title} (Ctrl+{})", n + 1);
-            let r = uuob_kit_gtk::rail_button(&mark, &tip, false);
-            b.set_tooltip_text(Some(&tip));
-            for button in [&b, &r] {
+            let b = uuob_kit_gtk::sidebar_row(Some(&icon(glyph, uuob_kit_gtk::size::GLYPH)), title, Some(dot.upcast_ref()), false);
+            b.set_tooltip_text(Some(&format!("{title} (Ctrl+{})", n + 1)));
+            {
                 let stack = stack.clone();
-                button.connect_clicked(move |_| stack.set_visible_child_name(id));
+                b.connect_clicked(move |_| stack.set_visible_child_name(id));
             }
             side.append(&b);
-            rail.append(&r);
             navs.push((id, b, dot));
-            navs.push((id, r, rdot));
         }
         const ENCRYPTED: &str = "End-to-end encrypted. Your data is stored only on your own devices.";
-        // On the toggle's line at the bottom (the kit's footer).
-        let lock = gtk::Box::builder().spacing(8).margin_start(10).css_classes(["lock"]).tooltip_text(ENCRYPTED).build();
+        // At the sidebar's foot (the kit's footer), the lock on the rows' icon line.
+        let lock = gtk::Box::builder().spacing(8).margin_start(10).margin_top(6).margin_bottom(6).css_classes(["lock"]).tooltip_text(ENCRYPTED).build();
         lock.append(&icon("lock", 14));
         lock.append(&gtk::Label::new(Some("End-to-end encrypted")));
-        let rail_lock = icon("lock", 16);
-        rail_lock.add_css_class("lock");
-        rail_lock.set_tooltip_text(Some(ENCRYPTED));
-        let scaffold = uuob_kit_gtk::SidebarScaffold::new("uuob", &side, &rail, &toasts);
+        let scaffold = uuob_kit_gtk::SidebarScaffold::new("uuob", &side, &toasts);
+        scaffold.set_header(&update);
         scaffold.set_footer(&lock);
-        scaffold.set_rail_footer(&rail_lock);
+        scaffold.set_end(&end);
         root.set_content(Some(&scaffold.widget()));
         // A page picked in the sidebar over a narrow window closes it.
-        for (_, b, _) in navs.iter().step_by(2) {
+        for (_, b, _) in navs.iter() {
             let close = scaffold.closer();
             b.connect_clicked(move |_| close());
         }
@@ -227,6 +222,12 @@ impl relm4::Component for App {
         };
         mark(&stack);
         stack.connect_visible_child_name_notify(mark);
+        // Access's + shows on the Access list (not on one entry; `render` keeps `listing`).
+        let listing = std::rc::Rc::new(std::cell::Cell::new(true));
+        {
+            let (add, listing) = (add.clone(), listing.clone());
+            stack.connect_visible_child_name_notify(move |st| add.set_visible(listing.get() && st.visible_child_name().as_deref() == Some("access")));
+        }
 
         // The keys every UUOB app answers to: Ctrl+, Settings, Ctrl+N Add (in
         // Access), Ctrl+Alt+S the sidebar, Ctrl+R Refresh, Ctrl+1–3 the pages.
@@ -312,7 +313,7 @@ impl relm4::Component for App {
             row: None,
             show: "all".into(),
         };
-        ComponentParts { model, widgets: Widgets { toasts, banner, update, pages, navs, groups: Vec::new(), stack } }
+        ComponentParts { model, widgets: Widgets { toasts, banner, update, pages, navs, add, listing, groups: Vec::new(), stack } }
     }
 
     fn update_with_view(&mut self, w: &mut Widgets, msg: Msg, sender: ComponentSender<Self>, root: &Self::Root) {
@@ -468,7 +469,7 @@ impl App {
         for g in pages::settings(&self.data, sender) {
             add(2, g);
         }
-        // The rail's dots: devices online (green) or not, and something waiting in Access.
+        // The sidebar's dots: devices online (green) or not, and something waiting in Access.
         let total = self.data.status["devices_total"].as_u64().unwrap_or(0);
         let online = self.data.status["devices_online"].as_u64().unwrap_or(0);
         let offers = self.data.people.iter().flat_map(|p| p["receiving"].as_array().cloned().unwrap_or_default()).filter(|s| s["offered"].as_bool() == Some(true)).count();
@@ -486,6 +487,8 @@ impl App {
                 dot.add_css_class(c);
             }
         }
+        w.listing.set(self.row.is_none());
+        w.add.set_visible(self.row.is_none() && w.stack.visible_child_name().as_deref() == Some("access"));
         // UUOB_SCREEN=access opens on that page (for screenshots).
         if let Ok(screen) = std::env::var("UUOB_SCREEN") {
             w.stack.set_visible_child_name(&screen);
@@ -495,11 +498,11 @@ impl App {
 
 mod pages;
 
-/// How wide the graph is drawn in a window this wide: less the sidebar (240,
-/// or the 64 rail below 600) and the page column's sides (28, or 16 below 600);
-/// pages are at most 680 wide.
+/// How wide the graph is drawn in a window this wide: less the sidebar (220
+/// at first; closed below 600) and the page column's sides (20, or 16 below
+/// 600); pages are at most 680 wide.
 fn graph_width(window: i32) -> f64 {
-    (window as f64 - if window >= uuob_kit_gtk::NARROW { 2.0 * 28.0 + 240.0 } else { 2.0 * 16.0 + 64.0 }).clamp(300.0, 680.0)
+    (window as f64 - if window >= uuob_kit_gtk::NARROW { 2.0 * 20.0 + 220.0 } else { 2.0 * 16.0 }).clamp(300.0, 680.0)
 }
 
 fn main() {

@@ -42,8 +42,6 @@ struct ContentView: View {
     var body: some View {
         SidebarScaffold {
             SideList()
-        } rail: {
-            RailList()
         } content: {
             Group {
                 switch shell.screen ?? .network {
@@ -53,22 +51,21 @@ struct ContentView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // On the window buttons' line, in the middle.
             .overlay(alignment: .top) { UpdatePill() }
             .safeAreaInset(edge: .top) {
                 if let e = shell.serverError {
                     Text("\(e) Close other copies of UUOB and open it again.")
-                        .font(.system(size: 15)).padding(12).frame(maxWidth: .infinity)
+                        .font(.system(size: 14)).padding(12).frame(maxWidth: .infinity)
                         .background(Look.dangerSoft).foregroundStyle(Look.danger)
                 }
             }
         } footer: {
-            HStack(spacing: 8) {
-                Ico("lock", size: 14)
+            HStack(spacing: SidebarMetrics.gap) {
+                Ico("lock", size: 13).frame(width: SidebarMetrics.icon)
                 Text("End-to-end encrypted").font(.system(size: 12)).lineLimit(1)
             }
-            .foregroundStyle(Look.text3).padding(.leading, 10).uuobHint(encrypted)
-        } railFooter: {
-            Ico("lock", size: 16).foregroundStyle(Look.text3).uuobHint(encrypted)
+            .foregroundStyle(Look.text3).padding(.leading, SidebarMetrics.inset).frame(height: SidebarMetrics.row).uuobHint(encrypted)
         }
         .background(Look.bg)
         .ignoresSafeArea(.container, edges: .top)
@@ -107,7 +104,7 @@ private struct UpdatePill: View {
                     .disabled(shell.updating)
                     .uuobHint("Installs UUOB \(v) and restarts it")
                 if let e = shell.updateError {
-                    Text(e).font(.system(size: 13)).foregroundStyle(Look.danger).multilineTextAlignment(.center)
+                    Text(e).font(.system(size: 12)).foregroundStyle(Look.danger).multilineTextAlignment(.center)
                         .padding(.horizontal, 14).padding(.vertical, 8)
                         .background(Look.elevated, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Look.lineStrong))
@@ -115,7 +112,7 @@ private struct UpdatePill: View {
                 }
             }
             .frame(maxWidth: 420)
-            .padding(.top, 10)
+            .padding(.top, 8)
         }
     }
 }
@@ -137,35 +134,15 @@ private struct SideList: View {
     @Environment(\.uuobClosePeek) private var closePeek
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 0) {
             ForEach(Screen.allCases) { s in
-                SidebarRow(title: s.rawValue, selected: (shell.screen ?? .network) == s, leading: { Ico(s.icon, size: 20) }, trailing: {
+                SidebarRow(title: s.rawValue, selected: (shell.screen ?? .network) == s, leading: { Ico(s.icon, size: SidebarMetrics.glyph) }, trailing: {
                     if let dot = screenDot(shell, s) { Circle().fill(dot).frame(width: 8, height: 8) }
                 }) { shell.screen = s; closePeek() }
                 .uuobHint("\(s.rawValue) (⌘\(s.number))")
             }
         }
         .frame(maxHeight: .infinity, alignment: .top)
-    }
-}
-
-/// The rail: the pages as icons, names as tooltips.
-private struct RailList: View {
-    @Environment(Shell.self) private var shell
-
-    var body: some View {
-        VStack(spacing: 6) {
-            ForEach(Screen.allCases) { s in
-                RailButton(help: "\(s.rawValue) (⌘\(s.number))", selected: (shell.screen ?? .network) == s, mark: {
-                    Ico(s.icon, size: 20).overlay(alignment: .topTrailing) {
-                        if let dot = screenDot(shell, s) {
-                            Circle().fill(dot).frame(width: 8, height: 8).overlay(Circle().strokeBorder(Look.rail, lineWidth: 2)).offset(x: 7, y: -7)
-                        }
-                    }
-                }) { shell.screen = s }
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }
 
@@ -187,7 +164,7 @@ func appColor(_ app: String) -> Color {
 
 struct AppTile: View {
     let app: String
-    var size: CGFloat = 36
+    var size: CGFloat = 28
     var body: some View {
         RoundedRectangle(cornerRadius: size * 0.26, style: .continuous).fill(appColor(app).gradient)
             .frame(width: size, height: size)
@@ -201,7 +178,7 @@ func initial(_ name: String) -> String {
 
 struct Avatar: View {
     let name: String
-    var size: CGFloat = 36
+    var size: CGFloat = 28
     var mine = false
     var body: some View {
         Circle().fill(mine ? AnyShapeStyle(Look.accent) : AnyShapeStyle(Look.person))
@@ -216,8 +193,8 @@ struct TwoLines: View {
     let detail: String
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.system(size: 17, weight: .semibold)).lineLimit(1)
-            Text(detail).font(.system(size: 13)).foregroundStyle(Look.text2).fixedSize(horizontal: false, vertical: true)
+            Text(title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+            Text(detail).font(.system(size: 12)).foregroundStyle(Look.text2).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -253,16 +230,16 @@ struct CodeView: View {
     private func codeLine(_ words: [String], offset: Int = 0) -> some View {
         HStack(spacing: 8) {
             ForEach(Array(words.enumerated()), id: \.offset) { i, part in
-                Text(part).font(.system(size: 22, weight: .semibold, design: .rounded)).lineLimit(1).fixedSize()
-                    .padding(.horizontal, 12).frame(minHeight: 46)
-                    .background(i + offset == 0 ? Look.accentSoft : Look.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                Text(part).font(.system(size: 20, weight: .semibold, design: .rounded)).lineLimit(1).fixedSize()
+                    .padding(.horizontal, 10).frame(minHeight: 36)
+                    .background(i + offset == 0 ? Look.accentSoft : Look.surface2, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .foregroundStyle(i + offset == 0 ? Look.accentText : Look.text)
             }
         }
     }
 
     var body: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 16) {
             // Whole words, one height; a narrow sheet takes them two to a line.
             ViewThatFits(in: .horizontal) {
                 codeLine(parts)

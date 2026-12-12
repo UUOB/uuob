@@ -84,8 +84,8 @@ fun clearItem() = ListItemDefaults.colors(containerColor = Color.Transparent)
  *  optional small uppercase label above and a note below. */
 @Composable
 fun Section(label: String? = null, note: String? = null, content: @Composable ColumnScope.() -> Unit) {
-  // 28 above every card, as in every app.
-  Column(Modifier.padding(top = 28.dp)) {
+  // 24 above every card, as in every app (P28's spacing: 28 became 24).
+  Column(Modifier.padding(top = 24.dp)) {
     if (label != null) SectionLabel(label, Modifier.padding(bottom = 8.dp))
     app.uuob.kit.WebCard(Modifier.fillMaxWidth(), content = content)
     if (note != null) Text(note, Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodySmall, color = Look.text2)
@@ -229,10 +229,10 @@ fun Confirm(title: String, text: String, action: String, onConfirm: () -> Unit, 
     }
   }
 
-/** The content of a sheet: 22 points of room on every side (the kit's sheets); it scrolls if long. */
+/** The content of a sheet: 20 points of room on every side (the kit's sheets); it scrolls if long. */
 @Composable
 fun SheetBody(content: @Composable ColumnScope.() -> Unit) =
-  Column(Modifier.fillMaxWidth().padding(22.dp), content = content)
+  Column(Modifier.fillMaxWidth().padding(20.dp), content = content)
 
 fun copy(ctx: Context, text: String) {
   ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("UUOB", text))

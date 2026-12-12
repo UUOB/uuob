@@ -104,28 +104,28 @@ private struct AccessRow: View {
     var body: some View {
         TileRow {
             switch row.kind.string {
-            case "app": AppTile(app: row.id, size: 36)
-            case "person": Avatar(name: row.name.string, size: 36)
+            case "app": AppTile(app: row.id, size: 32)
+            case "person": Avatar(name: row.name.string, size: 32)
             default:
-                RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.purple)
-                    .frame(width: 36, height: 36).overlay(Ico("ai", size: 20).foregroundStyle(.white))
+                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.purple)
+                    .frame(width: 32, height: 32).overlay(Ico("ai", size: 16).foregroundStyle(.white))
             }
         } content: {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(row.name.string).font(.system(size: 17, weight: .semibold)).lineLimit(1).layoutPriority(1)
+                    Text(row.name.string).font(.system(size: 14, weight: .semibold)).lineLimit(1).layoutPriority(1)
                     Tag(badge, color: tint)
                     if let place, !compact {
-                        Text(place).font(.system(size: 13)).foregroundStyle(Look.text3).lineLimit(1)
+                        Text(place).font(.system(size: 12)).foregroundStyle(Look.text3).lineLimit(1)
                     }
                 }
                 if let place, compact {
-                    Text(place).font(.system(size: 13)).foregroundStyle(Look.text3).lineLimit(1)
+                    Text(place).font(.system(size: 12)).foregroundStyle(Look.text3).lineLimit(1)
                 }
-                Text(row.summary.string).font(.system(size: 13)).foregroundStyle(Look.text2)
+                Text(row.summary.string).font(.system(size: 12)).foregroundStyle(Look.text2)
             }
         } trailing: {
-            Ico("chevron", size: 18).foregroundStyle(Look.text3).glyphEdge(.trailing, "chevron", size: 18, frame: 18)
+            Ico("chevron", size: 16).foregroundStyle(Look.text3).glyphEdge(.trailing, "chevron", size: 18, frame: 18)
         }
     }
 

@@ -16,9 +16,9 @@ struct AskSheet: View {
                    center: true) {
             HStack(spacing: 14) {
                 AppTile(app: ask.app.string, size: 58)
-                Ico("right", size: 22).foregroundStyle(Look.text3)
+                Ico("right", size: 20).foregroundStyle(Look.text3)
                 if connect {
-                    Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
+                    Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 56, height: 56)
                 } else {
                     AppTile(app: ask.container.string, size: 58)
                 }
@@ -55,7 +55,7 @@ struct OfferSheet: View {
                        center: true) {
                 HStack(spacing: 14) {
                     Avatar(name: person.name.string, size: 58)
-                    Ico("right", size: 22).foregroundStyle(Look.text3)
+                    Ico("right", size: 20).foregroundStyle(Look.text3)
                     AppTile(app: offer.app.string, size: 58)
                 }
             } content: {
@@ -112,7 +112,7 @@ struct ShareSheet: View {
                 }, cancel: back)
             case .new:
                 CodeCard(title: "Share with someone new", lead: "They choose Access → Add → A person: enter their code, and type this.", onClose: back) {
-                    VStack(spacing: 18) {
+                    VStack(spacing: 16) {
                         Segmented([("read", "Can view"), ("write", "Can edit")], selected: access) { access = $0; newInvite() }
                         if let invite { CodeView(invite: invite, waiting: "Waiting for them…") }
                         else if let error { Text(error).foregroundStyle(Look.danger) }
@@ -126,24 +126,24 @@ struct ShareSheet: View {
                         ForEach(shell.people) { p in
                             // The face on the sheet's line, the name beside it, the access under the name.
                             HStack(alignment: .top, spacing: 12) {
-                                Avatar(name: p.name.string, size: 36)
+                                Avatar(name: p.name.string, size: 32)
                                 VStack(alignment: .leading, spacing: 8) {
-                                    Text(p.name.string).font(.system(size: 17, weight: .semibold)).lineLimit(1)
-                                        .frame(minHeight: 36)
+                                    Text(p.name.string).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                                        .frame(minHeight: 32)
                                     Segmented([("none", "No access"), ("read", "Can view"), ("write", "Can edit")], selected: level(p)) { v in set(p, v) }
                                 }
                                 Spacer(minLength: 0)
                             }
                             .padding(.vertical, 12)
-                            // Between rows, from the text column (36 face + 12).
-                            Rectangle().fill(Look.line).frame(height: 1).padding(.leading, 48)
+                            // Between rows, from the text column (32 face + 12).
+                            Rectangle().fill(Look.line).frame(height: 1).padding(.leading, 44)
                         }
                         Button(action: someoneNew) {
                             HStack {
-                                Ico("plus", size: 20)
+                                Ico("plus", size: 18)
                                 Text("Someone new…")
                                 Spacer()
-                                Ico("chevron", size: 18).foregroundStyle(Look.text3).glyphEdge(.trailing, "chevron", size: 18, frame: 18)
+                                Ico("chevron", size: 16).foregroundStyle(Look.text3).glyphEdge(.trailing, "chevron", size: 18, frame: 18)
                             }
                             .contentShape(Rectangle())
                         }
@@ -155,7 +155,7 @@ struct ShareSheet: View {
                         Spacer()
                         Button("Done") { done() }.buttonStyle(UuobButton(.primary)).keyboardShortcut(.defaultAction)
                     }
-                    .padding(.top, 18)
+                    .padding(.top, 16)
                 }
             }
         }

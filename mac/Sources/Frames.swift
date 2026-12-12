@@ -8,7 +8,7 @@ struct SheetLead: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(text).font(.system(size: 17)).foregroundStyle(Look.text2)
+        Text(text).font(.system(size: 14)).foregroundStyle(Look.text2)
             .fixedSize(horizontal: false, vertical: true).padding(.top, 6)
     }
 }
@@ -33,9 +33,9 @@ struct NameEditor: View {
     var body: some View {
         EditSheet(placeholder: placeholder, title: $name, isNew: isNew, canSave: !trimmed.isEmpty, saveLabel: saveLabel,
                   onCancel: { if let cancel { cancel() } else { dismiss() } }, onSave: submit) {
-            if !under.isEmpty { Text(under).font(.system(size: 13)).foregroundStyle(Look.text2) }
+            if !under.isEmpty { Text(under).font(.system(size: 12)).foregroundStyle(Look.text2) }
         } content: {
-            if let error { Text(error).font(.system(size: 13)).foregroundStyle(Look.danger).padding(.top, 4) }
+            if let error { Text(error).font(.system(size: 12)).foregroundStyle(Look.danger).padding(.top, 4) }
         }
         .onAppear { name = current }
     }
@@ -67,8 +67,8 @@ struct CodeEntry: View {
             TextField("e.g. 42 amber river falcon", text: $code)
                 .textFieldStyle(UuobField()).font(.title3).autocorrectionDisabled()
                 .onSubmit(go).padding(.top, 16)
-            if let error { Text(error).font(.system(size: 13)).foregroundStyle(Look.danger).padding(.top, 8) }
-            Text(note).font(.system(size: 13)).foregroundStyle(Look.text2).padding(.top, 10)
+            if let error { Text(error).font(.system(size: 12)).foregroundStyle(Look.danger).padding(.top, 8) }
+            Text(note).font(.system(size: 12)).foregroundStyle(Look.text2).padding(.top, 10)
         } footer: {
             HStack {
                 Spacer()
@@ -76,7 +76,7 @@ struct CodeEntry: View {
                     .buttonStyle(UuobButton(.primary)).keyboardShortcut(.defaultAction)
                     .disabled(busy || !complete(code))
             }
-            .padding(.top, 18)
+            .padding(.top, 16)
         }
     }
 
@@ -106,7 +106,7 @@ struct CodeCard<Code: View>: View {
     var body: some View {
         DetailSheet(title: title, onClose: onClose, actions: { EmptyView() }) {
             SheetLead(lead)
-            code().frame(maxWidth: .infinity).padding(.top, 18).padding(.bottom, 4)
+            code().frame(maxWidth: .infinity).padding(.top, 16).padding(.bottom, 4)
         }
     }
 }
@@ -131,7 +131,7 @@ struct AddChooser: View {
     private func choice(_ icon: String, _ title: String, _ what: AccessView.Adding, last: Bool = false) -> some View {
         Button { pick(what) } label: {
             IconRow(icon, last: last) {
-                Text(title).font(.system(size: 15))
+                Text(title).font(.system(size: 14))
                 Spacer()
                 Ico("chevron", size: 16).foregroundStyle(Look.text3).glyphEdge(.trailing, "chevron", size: 16, frame: 16)
             }

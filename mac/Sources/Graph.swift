@@ -55,21 +55,21 @@ struct GraphView: View {
                 .onChange(of: geo.size.width) { _, w in if abs(w - width) > 20 { width = w } }
             }
             .frame(height: graph.height.double * scale)
-            .background(Look.low, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Look.line))
+            .background(Look.low, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Look.line))
 
             if let about = shown?.about {
                 VStack(alignment: .leading, spacing: 4) {
                     if !about.kind.string.isEmpty {
                         Text(about.kind.string.uppercased()).font(.system(size: 12, weight: .bold)).foregroundStyle(Look.accentText)
                     }
-                    Text(about.title.string).font(.system(size: 20, weight: .semibold))
-                    if !about.detail.string.isEmpty { Text(about.detail.string).font(.system(size: 15)).foregroundStyle(Look.text2) }
+                    Text(about.title.string).font(.system(size: 18, weight: .semibold))
+                    if !about.detail.string.isEmpty { Text(about.detail.string).font(.system(size: 14)).foregroundStyle(Look.text2) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 18).padding(.vertical, 16)
-                .background(Look.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Look.line))
+                .padding(.horizontal, 16).padding(.vertical, 16)
+                .background(Look.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Look.line))
             }
         }
         .task(id: "\(shell.tick)|\(Int(width))|\(open.sorted())") { await load() }

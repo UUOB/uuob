@@ -64,20 +64,20 @@ struct AppsView: View {
             ForEach(groups) { g in
                 Card {
                     TileRow {
-                        AppTile(app: g.id, size: 36)
+                        AppTile(app: g.id, size: 32)
                     } content: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(g.name).font(.system(size: 17, weight: .semibold)).lineLimit(1)
+                            Text(g.name).font(.system(size: 14, weight: .semibold)).lineLimit(1)
                             HStack(spacing: 0) {
                                 Text("\(plural(g.records, "item", "items")) · \(size(g.bytes)) · ").foregroundStyle(Look.text2)
                                 Text(g.installed ? "Connected" : "Not connected, data kept").foregroundStyle(g.installed ? Look.ok : Look.warn)
                             }
-                            .font(.system(size: 13))
+                            .font(.system(size: 12))
                             let note = storageNote(g)
-                            if !note.isEmpty { Text(note).font(.system(size: 13)).foregroundStyle(Look.text2) }
+                            if !note.isEmpty { Text(note).font(.system(size: 12)).foregroundStyle(Look.text2) }
                         }
                     } trailing: {
-                        Button { exportJSON(g) } label: { Ico("copy", size: 18) }.buttonStyle(IconButtonStyle()).uuobHint("Copy as JSON")
+                        Button { exportJSON(g) } label: { Ico("copy", size: 16) }.buttonStyle(IconButtonStyle()).uuobHint("Copy as JSON")
                             .glyphEdge(.trailing, "copy", size: 18)
                     }
                     if !g.parts.isEmpty {

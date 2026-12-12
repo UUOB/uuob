@@ -113,7 +113,7 @@ fun AppsScreen(shell: Shell, top: @Composable () -> Unit, only: String, onBack: 
   Page(groups.firstOrNull()?.name ?: "", "", top, onBack) {
     groups.forEach { g ->
       block(g.id) {
-        app.uuob.kit.WebCard(Modifier.fillMaxWidth().padding(top = 28.dp)) {
+        app.uuob.kit.WebCard(Modifier.fillMaxWidth().padding(top = 24.dp)) {
           Column(Modifier.padding(bottom = 8.dp)) {
             Item(
               colors = clearItem(),

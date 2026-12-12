@@ -106,7 +106,7 @@ pub fn network(d: &Data, picked: Option<&str>, sender: &Sender) -> Vec<adw::Pref
         let version = dev["version"].as_str().map_or(" · an older UUOB".to_string(), |v| format!(" · UUOB {v}"));
         let phone = matches!(s(dev, "platform"), "android" | "ios");
         let tile = gtk::Box::builder().css_classes(["devtile"]).width_request(TILE).height_request(TILE).halign(gtk::Align::Center).homogeneous(true).build();
-        tile.append(&icon(if phone { "phone" } else { "laptop" }, 20));
+        tile.append(&icon(if phone { "phone" } else { "laptop" }, 18));
         let (row, end) = tile_row(&tile, &row_title(s(dev, "name")), &format!("{status} · {}{version}{keeps}", platform(s(dev, "platform"))));
         if me {
             let name = s(dev, "name").to_string();
@@ -215,12 +215,8 @@ pub fn access(d: &Data, open: Option<&str>, show: &str, sender: &Sender) -> Vec<
             return [top, header(&name, None)].into_iter().chain(detail).collect();
         }
     }
-    let add = uuob_kit_gtk::plus_button("Add an app, a person or an AI (Ctrl+N or C)");
-    {
-        let sender = sender.clone();
-        add.connect_clicked(move |_| sender.input(Msg::Dialog(Open::Add)));
-    }
-    let top = header("Access", Some(&add));
+    // Its + is up on the header row (the window's, P25).
+    let top = header("Access", None);
     let list = group("", "");
     let s2 = sender.clone();
     let filter = choice(&[("all", "All"), ("app", "Apps"), ("person", "People"), ("ai", "AI")], show, move |v| s2.input(Msg::Filter(v)));
@@ -252,7 +248,7 @@ pub fn access(d: &Data, open: Option<&str>, show: &str, sender: &Sender) -> Vec<
             "person" => avatar(s(r, "name"), TILE),
             _ => {
                 let tile = gtk::Box::builder().css_classes(["tile", "purple"]).width_request(TILE).height_request(TILE).homogeneous(true).build();
-                tile.append(&icon("ai", 20));
+                tile.append(&icon("ai", 18));
                 tile.upcast()
             }
         };
@@ -385,7 +381,7 @@ pub fn apps(d: &Data, only: &str, sender: &Sender) -> Vec<adw::PreferencesGroup>
         let b = button(&label, &["danger"], sender, move || Msg::Dialog(Open::Uninstall(app_id.clone(), gname.clone(), installed, records)));
         b.set_halign(gtk::Align::End);
         // 28 under the card, as between cards.
-        b.set_margin_top(28);
+        b.set_margin_top(24);
         g.add(&b);
         out.push(g);
     }

@@ -45,7 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let content = NSHostingController(rootView: ContentView().environment(shell))
-        // No toolbar or title: the rail and the pages are the window, as UUOB's always were.
+        // No title: the sidebar and the pages are the window (the kit adds an empty toolbar for the window buttons).
         content.sceneBridgingOptions = []
         let window = NSWindow(contentViewController: content)
         window.title = "UUOB"
@@ -53,7 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.setContentSize(NSSize(width: 1000, height: 720))
-        // Small is fine: below 600 points the rail drops its names and the
+        // Small is fine: below 600 points the sidebar closes and the
         // pages their wide margins (ContentView), and the graph scales to fit.
         window.contentMinSize = NSSize(width: 360, height: 420)
         // Closing only hides it; showWindow brings the same window back.

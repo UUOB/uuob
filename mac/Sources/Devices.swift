@@ -79,7 +79,7 @@ struct NetworkView: View {
                 if behind.count > 1, let n = newest {
                     HStack(spacing: 14) {
                         Text("\(behind.count) devices run an older UUOB than \(n)")
-                            .font(.system(size: 15)).foregroundStyle(Look.text2)
+                            .font(.system(size: 14)).foregroundStyle(Look.text2)
                         Spacer()
                         Button("Update all") { askToUpdate(behind) }.buttonStyle(UuobButton(.primary, small: true))
                             .uuobHint("Each device installs UUOB \(n) when it’s online")
@@ -89,21 +89,21 @@ struct NetworkView: View {
                     TileRow {
                         Ico(d.platform.string == "android" || d.platform.string == "ios" ? "phone" : "laptop", size: 24)
                             .foregroundStyle(Look.text2)
-                            .frame(width: 36, height: 36)
-                            .background(Look.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .frame(width: 32, height: 32)
+                            .background(Look.surface2, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     } content: {
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 6) {
-                                Text(d.name.string).font(.system(size: 17, weight: .semibold)).lineLimit(1).truncationMode(.tail)
+                                Text(d.name.string).font(.system(size: 14, weight: .semibold)).lineLimit(1).truncationMode(.tail)
                                 if d.is_self.bool { Tag("This device") }
                             }
                             HStack(alignment: .firstTextBaseline, spacing: 6) {
                                 Dot(on: d.online.bool).alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 3.5 }
                                 Text(dotLine([d.online.bool ? "Online" : "Offline", platformName(d.platform.string), versionLine(d), d.keeper.bool ? "keeps everything" : ""]))
-                                    .font(.system(size: 13)).foregroundStyle(Look.text2)
+                                    .font(.system(size: 12)).foregroundStyle(Look.text2)
                             }
                             if let line = updateLine(d) {
-                                Text(line).font(.system(size: 13))
+                                Text(line).font(.system(size: 12))
                                     .foregroundStyle(d.update.outcome.str.map { $0 != "installing" && $0 != "notified" } == true ? Look.danger : Look.text2)
                                     .lineLimit(3)
                             }
@@ -114,24 +114,24 @@ struct NetworkView: View {
                                 .uuobHint("Asks \(d.name.string) to install UUOB \(newest ?? "")")
                         }
                         if d.is_self.bool {
-                            Button { renaming = d } label: { Ico("edit", size: 18) }
+                            Button { renaming = d } label: { Ico("edit", size: 16) }
                                 .buttonStyle(IconButtonStyle()).uuobHint("Rename").glyphEdge(.trailing, "edit", size: 18)
                         } else {
-                            Button(role: .destructive) { removing = d } label: { Ico("trash", size: 18) }
+                            Button(role: .destructive) { removing = d } label: { Ico("trash", size: 16) }
                                 .buttonStyle(IconButtonStyle()).uuobHint("Remove from network").glyphEdge(.trailing, "trash", size: 18)
                         }
                     }
                 }
             }
             HStack(spacing: 12) {
-                Button { adding = true } label: { HStack(spacing: 8) { Ico("plus", size: 20, stroke: 2.2); Text("Add a device") } }
+                Button { adding = true } label: { HStack(spacing: 8) { Ico("plus", size: 18, stroke: 2.2); Text("Add a device") } }
                     .buttonStyle(UuobButton(.primary, large: true))
                 if devices.count <= 1 {
-                    Button { joining = true } label: { HStack(spacing: 8) { Ico("link", size: 20); Text("Join a network") } }
+                    Button { joining = true } label: { HStack(spacing: 8) { Ico("link", size: 18); Text("Join a network") } }
                         .buttonStyle(UuobButton(large: true))
                 }
             }
-            .padding(.top, 28)
+            .padding(.top, 24)
         }
         .task(id: shell.tick) { await load() }
         .sheet(isPresented: $adding, onDismiss: { Task { await load() } }) { AddDeviceSheet() }
@@ -188,11 +188,11 @@ struct SettingsView: View {
         Page(title: "Settings") {
             Card("You") {
                 TileRow {
-                    Avatar(name: me.isEmpty ? "?" : me, size: 36, mine: true)
+                    Avatar(name: me.isEmpty ? "?" : me, size: 32, mine: true)
                 } content: {
                     TwoLines(title: me.isEmpty ? "No name yet" : me, detail: "The name people you link with see")
                 } trailing: {
-                    Button { naming = true } label: { Ico("edit", size: 18) }.buttonStyle(IconButtonStyle()).uuobHint("Change name")
+                    Button { naming = true } label: { Ico("edit", size: 16) }.buttonStyle(IconButtonStyle()).uuobHint("Change name")
                         .glyphEdge(.trailing, "edit", size: 18)
                 }
             }
@@ -205,7 +205,7 @@ struct SettingsView: View {
                         await load()
                     }
                 })) {
-                    Text("Start at login").font(.system(size: 17, weight: .semibold))
+                    Text("Start at login").font(.system(size: 14, weight: .semibold))
                 }
                 Trailing {
                     Segmented([("system", "Auto"), ("light", "Light"), ("dark", "Dark"), ("oled", "OLED")], selected: Appearance.shared.choice) { a in
@@ -218,7 +218,7 @@ struct SettingsView: View {
                     TwoLines(title: "Look", detail: "For UUOB and every app on this Mac")
                 }
                 Trailing {
-                    Text(shell.serverError == nil ? "Running" : "Stopped").font(.system(size: 15, weight: .semibold)).foregroundStyle(shell.serverError == nil ? Look.ok : Look.danger)
+                    Text(shell.serverError == nil ? "Running" : "Stopped").font(.system(size: 14, weight: .semibold)).foregroundStyle(shell.serverError == nil ? Look.ok : Look.danger)
                 } label: {
                     TwoLines(title: "Apps can connect", detail: shell.serverError ?? "AI server: \(url)")
                 }
@@ -339,7 +339,7 @@ struct Success: View {
 
     var body: some View {
         SheetFrame(title: title, lead: text, center: true) {
-            Ico("check", size: 40, stroke: 2.5).foregroundStyle(.white).frame(width: 76, height: 76).background(Look.ok, in: Circle())
+            Ico("check", size: 32, stroke: 2.5).foregroundStyle(.white).frame(width: 60, height: 60).background(Look.ok, in: Circle())
         } content: {
             EmptyView()
         } buttons: {
