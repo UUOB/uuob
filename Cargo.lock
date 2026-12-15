@@ -6555,7 +6555,7 @@ dependencies = [
 
 [[package]]
 name = "uuob-app"
-version = "0.5.7"
+version = "0.5.8"
 dependencies = [
  "base64 0.22.1",
  "flate2",

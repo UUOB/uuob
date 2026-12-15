@@ -167,7 +167,7 @@ row label.subtitle { font-size: 12px; font-weight: 400; color: @uuob_text2; }
 .tile-row .row-where { font-size: 12px; color: @uuob_text2; }
 
 /* the header row's menu button, quiet (only it: the round + beside it is the kit's); 30 as the kit's top-row controls */
-headerbar menubutton.uuob-menu > button { background: transparent; min-width: 30px; min-height: 30px; padding: 0; color: @uuob_text2; box-shadow: none; border-radius: 999px; }
+headerbar menubutton.uuob-menu > button { background: transparent; padding: 0; color: @uuob_text2; box-shadow: none; border-radius: 999px; }
 headerbar menubutton.uuob-menu > button:hover { background: alpha(@window_fg_color, 0.06); }
 
 banner > revealer > widget { background: alpha(@destructive_color, 0.14); color: @destructive_color; }
