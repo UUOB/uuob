@@ -1,7 +1,7 @@
 //! The API apps use. Plain JSON over HTTP:
 //!
-//! - `GET  /api`          → `{ "uuob": version, "device": name, "remote": bool }`
-//!   (is UUOB here? `remote`: on another device, through the tunnel);
+//! - `GET  /api`          → `{ "uuob": version, "api": level, "device": name, "remote": bool }`
+//!   (is UUOB here? `api`: [`API_LEVEL`]; `remote`: on another device, through the tunnel);
 //!   `?prove=<nonce>` adds `proof`, see [`crate::proof`], and `owner_proof`,
 //!   see `Node::owner_proof`
 //! - `POST /api/connect`  `{ app, name, code? }` → `{ token }`. Without a code
@@ -28,6 +28,12 @@ use axum::response::{IntoResponse, Response, Sse as SseResponse};
 use futures_util::Stream;
 use serde::Deserialize;
 use serde_json::{Value, json};
+
+/// The level of this API, for apps to check that this UUOB is new enough
+/// for them. Raise it when you add a method or field an app may rely on.
+/// Never change or remove what a level had: apps built for it keep working.
+/// 1: everything up to 0.5.8, which didn't say its level.
+pub const API_LEVEL: u32 = 1;
 use tokio::sync::broadcast::error::RecvError;
 use uuob_core::{Access, AppManifest, Error, Event, Node};
 
@@ -36,7 +42,7 @@ use crate::{Linked, bearer, client};
 /// `remote`: the app is on another device and reaches this one through the
 /// tunnel. `?prove=<nonce>` adds `proof` (see [`crate::proof`]), only here.
 pub(crate) async fn hello(State(node): State<Node>, linked: Option<Extension<Linked>>, Query(q): Query<Hello>) -> Json<Value> {
-    let mut hello = json!({ "uuob": node.version(), "device": node.status().device_name, "remote": linked.is_some() });
+    let mut hello = json!({ "uuob": node.version(), "api": API_LEVEL, "device": node.status().device_name, "remote": linked.is_some() });
     let nonce = q.prove.filter(|n| linked.is_none() && !n.is_empty() && n.len() <= 128);
     if let Some(proof) = nonce.as_deref().and_then(crate::proof) {
         hello["proof"] = proof.into();

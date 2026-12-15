@@ -107,6 +107,7 @@ async fn apps_connect_by_allow_or_code() {
 
     let (s, hello) = http(port, "GET", "/api", "", None).await;
     assert_eq!((s, hello["device"].as_str()), (200, Some("Laptop")));
+    assert_eq!(hello["api"].as_u64(), Some(uuob_api::API_LEVEL as u64));
 
     // Connect by asking: the user says no, then yes.
     let n = node.clone();

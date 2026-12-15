@@ -201,6 +201,21 @@ install it in F-Droid. How it went goes back into the request
 (`update_outcome`: `installing`, `notified`, or why it couldn't), and the
 request is done once the device runs that version.
 
+### Versions and the API level
+
+Each app has its own version, released when it changes; it doesn't follow
+UUOB's. What has to fit is the local API apps talk to, and that has a level
+of its own: `GET /api` says `"api": n` (`API_LEVEL` in
+`crates/uuob-api/src/apps.rs`; a UUOB that doesn't say speaks 1).
+
+- In UUOB: raise `API_LEVEL` when you add a method, a parameter or a field an
+  app may rely on. Never change or remove what an earlier level had, so every
+  older app keeps working with a newer UUOB.
+- In an app: once it uses something a later level added, set that level with
+  `set_needs_api` on the SDK's client (1 unless set). Against an older UUOB,
+  here or on the linked device, the kit's connect screen asks the user to
+  update UUOB and carries on by itself once it is.
+
 To publish a new version, raise the version (UUOB: `crates/uuob-app/Cargo.toml`;
 an app: `app/src-tauri/tauri.conf.json`), commit, push, and run:
 

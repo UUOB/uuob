@@ -27,6 +27,7 @@ use tower_http::cors::{AllowOrigin, CorsLayer};
 use uuob_core::Node;
 
 pub use uuob_core::{DEFAULT_PORT, local_port as port};
+pub use apps::API_LEVEL;
 
 /// Serve until the task is dropped.
 pub async fn serve(node: Node, addr: SocketAddr) -> std::io::Result<()> {
