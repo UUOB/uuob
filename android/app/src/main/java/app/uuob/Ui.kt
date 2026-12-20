@@ -135,7 +135,7 @@ fun Ico(name: String, contentDescription: String? = null, modifier: Modifier = M
  * Without a leading tile: 14 above and below, at least 56 high. With one (a 36 tile, avatar or
  * dot): the tile 18 from the left, top and bottom, so a one- or two-line row is 72 high with its
  * text centred; text taller than that starts 18 from the top, the tile top-aligned beside it.
- * `inset`: the side room (0 in a sheet, whose own 22 is the edge). (The other parameters are
+ * `inset`: the side room (0 in a sheet, whose own 20 is the edge). (The other parameters are
  * Material's ListItem's, so the screens read as before; `colors` is not used.)
  */
 /** A row's trailing ›, its glyph (not its 22 box) on the row's end, like an icon button's. */

@@ -229,10 +229,10 @@ fun Confirm(title: String, text: String, action: String, onConfirm: () -> Unit, 
     }
   }
 
-/** The content of a sheet: 20 points of room on every side (the kit's sheets); it scrolls if long. */
+/** The content of a sheet: 20 of room at the sides and 26 above and below (the kit's sheets); it scrolls if long. */
 @Composable
 fun SheetBody(content: @Composable ColumnScope.() -> Unit) =
-  Column(Modifier.fillMaxWidth().padding(20.dp), content = content)
+  Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 26.dp), content = content)
 
 fun copy(ctx: Context, text: String) {
   ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("UUOB", text))
