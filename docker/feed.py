@@ -46,6 +46,10 @@ def feed(app, name, version, dist):
                 "url": f"https://github.com/{repo}/releases/download/uuob-v{version}/{program}",
                 "signature": (dist / f"{program}.sig").read_text().strip(),
             }
+    if (dist / f"{name}-{version}-amd64.deb.sig").exists():
+        # The window on Linux, for the downloads page. A name of its own: "linux-x86_64" is
+        # what the uuob program updates itself to, and a package must never land there.
+        platforms["linux-x86_64-deb"] = file("amd64.deb")
     # No "name": Tauri's updater takes one for the version, and then can't read the feed.
     out = {
         "version": version,
@@ -91,11 +95,13 @@ def page(checkout, rows_only=False):
         f = json.loads(path.read_text())
         apk = f["platforms"]["android-aarch64"]["url"]
         dmg = f["platforms"]["darwin-aarch64"]["url"].replace(".app.tar.gz", ".dmg")
-        rows.append(f"| **{name}** | {f['version']} | [Download for Android]({apk}) | [Download for Mac]({dmg}) |")
+        deb = f["platforms"].get("linux-x86_64-deb")
+        deb = f"[Download for Linux]({deb['url']})" if deb else "–"
+        rows.append(f"| **{name}** | {f['version']} | [Download for Android]({apk}) | [Download for Mac]({dmg}) | {deb} |")
     if rows_only:
         old = (checkout / "README.md").read_text().split("\n")
         table = [i for i, line in enumerate(old) if line.startswith("| **")]
-        old[table[0] : table[-1] + 1] = rows
+        old[table[0] - 2 : table[-1] + 1] = HEADER + rows
         (checkout / "README.md").write_text("\n".join(old))
         return
     user, name = repo.split("/")
@@ -103,9 +109,11 @@ def page(checkout, rows_only=False):
     uuob = json.loads((checkout / "uuob.json").read_text())["version"]
     linux = f"https://github.com/{repo}/releases/download/uuob-v{uuob}/uuob-{uuob}-linux"
     (checkout / "README.md").write_text(
-        PAGE.format(rows="\n".join(rows), repo=repo, tap=repo.replace("-releases", ""), fdroid=fdroid, linux=linux)
+        PAGE.format(header="\n".join(HEADER), rows="\n".join(rows), uuob=uuob, repo=repo, tap=repo.replace("-releases", ""), fdroid=fdroid, linux=linux)
     )
 
+
+HEADER = ["| App | Version | Android | Mac | Linux |", "| --- | --- | --- | --- | --- |"]
 
 PAGE = """# UUOB downloads
 
@@ -115,8 +123,7 @@ Calendar and Photos are apps that use it.
 
 All of it is open source: [github.com/UUOB](https://github.com/UUOB).
 
-| App | Version | Android | Mac |
-| --- | --- | --- | --- |
+{header}
 {rows}
 
 ## Installing
@@ -146,6 +153,15 @@ UUOB on your other devices, whichever of them is on.
 
   `brew upgrade` then follows new versions. The first-open step above still applies.
 
+- **Linux** (Intel/AMD; Ubuntu 24.04, Debian 13 or newer): open the file with your software installer, or
+  install it from a terminal, one file at a time:
+
+  ```bash
+  sudo apt install ./UUOB-{uuob}-amd64.deb
+  ```
+
+  New versions install the same way and keep your data.
+
 ## On a server or a Raspberry Pi
 
 UUOB also runs without a window. One line installs it on Linux (Raspberry Pi OS 12 or Debian 12 and newer,
@@ -169,7 +185,7 @@ uuob autostart on|off    # start by itself when the computer turns on, or only w
 
 ## Updating
 
-Each app updates itself: when a newer version is published here, the app shows an **Update** button.
+On a Mac, each app updates itself: when a newer version is published here, the app shows an **Update** button.
 Every update is signed, and the app checks the signature before installing it.
 
 Version 0.3 changes the code that connects an app (words instead of six digits), so update UUOB and the

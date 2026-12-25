@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=UUOB
+Comment=Your own backend: links your devices and keeps your apps' data on them
+Exec=uuob-window
+Icon=app.uuob
+Terminal=false
+Categories=Network;Utility;
+Keywords=sync;devices;backup;
+StartupNotify=true
+StartupWMClass=app.uuob

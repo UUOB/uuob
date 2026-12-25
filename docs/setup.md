@@ -44,11 +44,25 @@ then come through F-Droid.
 https://jachymri.github.io/uuob-releases/fdroid/repo?fingerprint=3BE594965991D33F960870832B42EC62690731D45EEB13158B7C2A732A12ABA8
 ```
 
-### Linux and headless servers
+### Linux
 
-On Linux, UUOB runs as a command with no window. That suits a home server
-(Debian 12 or newer, on ARM or Intel/AMD). It keeps your data and syncs it; the apps
-themselves (Tasks, Calendar, Photos) are for Mac and Android.
+UUOB, Tasks, Calendar and Photos have native windows on Linux (Ubuntu 24.04, Debian 13 or newer, on
+Intel/AMD). Download the `.deb` of those you want from the downloads page and open it with your software installer,
+or install it from a terminal, one file at a time, for example:
+
+```bash
+sudo apt install ./UUOB-0.5.9-amd64.deb
+```
+
+Open UUOB first. Closing its window keeps it running; **Quit UUOB** in its menu stops it, and
+*Settings → Start at login* starts it for you. New versions install the same way; open UUOB once after
+updating it, and the new version takes over.
+
+### Headless servers
+
+Without a screen, UUOB runs as a command with no window. That suits a home server
+(Debian 12 or newer, on ARM or Intel/AMD). It keeps your data and syncs it. On one computer use either
+this or the window above, not both: each is a device of its own, with its own data, and apps can only reach one.
 
 1. Install it with one line. It asks whether UUOB should start by itself when the computer turns on.
 

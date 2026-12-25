@@ -10,6 +10,7 @@ mod ui;
 use relm4::adw::prelude::*;
 use relm4::{ComponentParts, ComponentSender, RelmApp, adw, gtk, gtk::gio, gtk::glib};
 use serde_json::Value;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use ui::*;
 
@@ -27,6 +28,9 @@ fn data_dir() -> std::path::PathBuf {
     let home = std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
     std::env::var_os("XDG_DATA_HOME").map(Into::into).unwrap_or_else(|| home.join(".local/share")).join("app.uuob")
 }
+
+/// Where new versions of UUOB for Linux are.
+const DOWNLOADS: &str = "https://github.com/jachymri/uuob-releases";
 
 /// Everything the three pages show, loaded together.
 #[derive(Default, Clone, Debug)]
@@ -94,7 +98,6 @@ pub enum Cmd {
     Loaded(Box<Data>),
     Done(Result<(), String>, Option<String>),
     Update(Option<String>),
-    UpdateFailed(String),
 }
 
 pub struct App {
@@ -267,7 +270,14 @@ impl relm4::Component for App {
         std::mem::forget(app.hold());
         app.connect_activate({
             let root = root.clone();
-            move |_| root.present()
+            move |app| {
+                // Updated since this copy started: hand over to the new one.
+                if replaced().is_some() {
+                    RESTART.store(true, Ordering::Relaxed);
+                    return app.quit();
+                }
+                root.present()
+            }
         });
         let quit = gio::SimpleAction::new("quit", None);
         quit.connect_activate(|_, _| relm4::main_application().quit());
@@ -326,10 +336,10 @@ impl relm4::Component for App {
                     "container_changed" => return,
                     "device_joined" => w.toasts.add_toast(uuob_kit_gtk::toast(&format!("{} joined your network", e["name"].as_str().unwrap_or("A device")))),
                     "removed_from_network" => w.toasts.add_toast(uuob_kit_gtk::warning_toast("This device was removed from the network")),
-                    // This window doesn't update itself: the device that asked is told how this one updates.
+                    // This window doesn't update itself (it is a system package): the device that asked is told how this one updates.
                     "update_requested" => {
                         relm4::spawn(async {
-                            let outcome = serde_json::json!({ "outcome": "This computer updates UUOB with its install line." });
+                            let outcome = serde_json::json!({ "outcome": "Update UUOB on that computer from the downloads page." });
                             let _ = uuob_app::ffi::call("update_outcome".into(), outcome.to_string()).await;
                         });
                     }
@@ -372,12 +382,11 @@ impl relm4::Component for App {
             Msg::Toast(text) => w.toasts.add_toast(uuob_kit_gtk::toast(&text)),
             Msg::Dialog(open) => dialogs::open(open, root, &sender, &self.data),
             Msg::InstallUpdate => {
-                w.update.set_sensitive(false);
-                w.update.set_label("Updating…");
-                sender.oneshot_command(async {
-                    match call("update_install", Value::Null).await {
-                        Ok(_) => Cmd::UpdateFailed("Installed. Start UUOB again to use the new version.".into()),
-                        Err(e) => Cmd::UpdateFailed(e),
+                // The window is a system package, which only the system may replace: open the page it comes from.
+                let sender = sender.clone();
+                gtk::UriLauncher::new(DOWNLOADS).launch(Some(root), gio::Cancellable::NONE, move |opened| {
+                    if opened.is_err() {
+                        sender.input(Msg::Toast(format!("The new version is at {DOWNLOADS}")));
                     }
                 });
             }
@@ -411,11 +420,6 @@ impl relm4::Component for App {
                     w.update.set_label(&format!("Update to {v}"));
                     w.update.set_visible(true);
                 }
-            }
-            Cmd::UpdateFailed(e) => {
-                w.update.set_sensitive(true);
-                w.update.set_label("Try again");
-                w.toasts.add_toast(uuob_kit_gtk::toast(&e));
             }
         }
     }
@@ -505,11 +509,29 @@ fn graph_width(window: i32) -> f64 {
     (window as f64 - if window >= uuob_kit_gtk::NARROW { 2.0 * 20.0 + 220.0 } else { 2.0 * 16.0 }).clamp(300.0, 680.0)
 }
 
+/// Set when UUOB was opened after its package was updated: `main` then starts the new program.
+static RESTART: AtomicBool = AtomicBool::new(false);
+
+/// The program that took this one's place, if an update of the package replaced it.
+fn replaced() -> Option<std::path::PathBuf> {
+    let now = std::env::current_exe().ok()?;
+    let new = std::path::PathBuf::from(now.to_str()?.strip_suffix(" (deleted)")?);
+    new.exists().then_some(new)
+}
+
 fn main() {
-    let dir = data_dir();
-    if let Err(e) = uuob_app::runtime().block_on(uuob_app::start(dir)) {
-        eprintln!("UUOB could not start: {e}");
-    }
     // UUOB's own flags (--hidden) are not GTK's.
-    RelmApp::new("app.uuob").with_args(Vec::new()).run::<App>(());
+    let app = RelmApp::new("app.uuob").with_args(Vec::new());
+    // Only the first copy starts up: opening UUOB again just brings its window back,
+    // and must not run a second core on the same data meanwhile.
+    relm4::main_application().connect_startup(|_| {
+        if let Err(e) = uuob_app::runtime().block_on(uuob_app::start(data_dir())) {
+            eprintln!("UUOB could not start: {e}");
+        }
+    });
+    app.run::<App>(());
+    if let Some(new) = replaced().filter(|_| RESTART.load(Ordering::Relaxed)) {
+        use std::os::unix::process::CommandExt;
+        eprintln!("UUOB could not start again: {}", std::process::Command::new(new).exec());
+    }
 }

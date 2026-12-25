@@ -8,7 +8,8 @@
 # GitHub from the pushed commit.
 # This then
 #   1. builds and signs the Android APK here (and, for UUOB, the `uuob`
-#      program for Linux servers and the Raspberry Pi),
+#      program for Linux servers and the Raspberry Pi), and the Linux window's
+#      package (deb.sh) if the repository has one,
 #   2. builds the Mac app on GitHub Actions and downloads it,
 #   3. signs the files with the update key and uploads them as a release to
 #      the public downloads repo,
@@ -82,14 +83,23 @@ if [ "$app" = uuob ]; then
   done
 fi
 
+# The app's window on Linux, for the repositories that say how it is installed (deb.sh).
+deb=()
+if ls linux/*.desktop >/dev/null 2>&1; then
+  echo "== Linux: building the package here"
+  "$HERE/deb.sh" >"dist/$app-deb.log" 2>&1 || { tail -30 "dist/$app-deb.log"; exit 1; }
+  deb=("dist/$name-$version-amd64.deb")
+fi
+
 echo "== Mac: waiting for GitHub (run $run)"
 gh run watch "$run" --exit-status >/dev/null
 gh run download "$run" -n mac -D dist/mac
 mv dist/mac/"$name".app.tar.gz "dist/$name-$version-mac.app.tar.gz"
 mv dist/mac/"$name"_*.dmg "dist/$name-$version-mac.dmg"
 # Signed with the update key: the Mac app's archive, and the uuob program,
-# which updates itself on Linux when another device asks (crates/uuob-cli).
-for f in "dist/$name-$version-mac.app.tar.gz" ${extra[@]+"${extra[@]}"}; do
+# which updates itself on Linux when another device asks (crates/uuob-cli);
+# the Linux package is signed too, as every file the feed lists.
+for f in "dist/$name-$version-mac.app.tar.gz" ${extra[@]+"${extra[@]}"} ${deb[@]+"${deb[@]}"}; do
   "$HERE/android.sh" sh -c "npx tauri signer sign -f /root/.android/uuob-update.key -p '' '$f' >/dev/null"
 done
 "$HERE/android.sh" chown -R 1000:1000 dist
@@ -97,7 +107,7 @@ done
 echo "== Publishing to $REPO"
 rm -rf dist/releases && gh repo clone "$REPO" dist/releases -- -q
 gh release create "$tag" --repo "$REPO" --title "$name $version" --notes "" \
-  "dist/$name-$version-arm64.apk" "dist/$name-$version-mac.dmg" "dist/$name-$version-mac.app.tar.gz" ${extra[@]+"${extra[@]}"} >/dev/null
+  "dist/$name-$version-arm64.apk" "dist/$name-$version-mac.dmg" "dist/$name-$version-mac.app.tar.gz" ${extra[@]+"${extra[@]}"} ${deb[@]+"${deb[@]}"} >/dev/null
 python3 "$HERE/feed.py" "$REPO" "$app" "$name" "$version" dist
 if [ "$app" = uuob ]; then
   # The page's text and the installer for servers belong to UUOB's repository;

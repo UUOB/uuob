@@ -83,6 +83,10 @@ docker run --rm -v "$PWD":/work -w /work -v uuob-target-linux:/work/target uuob-
 It needs Libadwaita 1.5 or newer (Debian 13, Ubuntu 24.04, Fedora 40), so plain `cargo build` leaves it
 out. It keeps its data where the `uuob` command finds it (`~/.local/share/app.uuob`).
 
+`docker/deb.sh` packages it as a `.deb` in `dist/` (`uuob/docker/deb.sh` in an app's repository), built on
+Ubuntu 24.04 so it also runs on newer systems. An app gets one by having `linux/<id>.desktop`, its entry
+in the system's menu, where `<id>` is its GTK application id; `docker/release.sh` then publishes it too.
+
 ### Android
 
 ```bash

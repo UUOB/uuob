@@ -254,7 +254,9 @@ mod autostart {
             };
         }
         let program = std::env::current_exe().map_err(|e| e.to_string())?;
+        // Linux adds this when an update has replaced the running program.
         let program = program.to_string_lossy();
+        let program = program.trim_end_matches(" (deleted)");
         let entry = if cfg!(target_os = "macos") {
             let program = program.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
             format!(
